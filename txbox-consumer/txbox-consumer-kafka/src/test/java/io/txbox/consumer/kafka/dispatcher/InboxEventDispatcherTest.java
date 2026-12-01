@@ -13,8 +13,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.core.annotation.AliasFor;
+import org.springframework.core.annotation.Order;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,12 +52,14 @@ class InboxEventDispatcherTest {
     /** Слушатель с конкретным source. */
     @InboxEventListener(source = "Order")
     public static class OrderListener {
-        @InboxEventHandler(eventType = "Ping", order = 1)
+        @InboxEventHandler(eventType = "Ping")
+        @Order(1)
         public void onPing(Ping e, InboundEventContext ctx) {
             CALLS.add("order:" + e.text());
         }
 
-        @InboxEventHandler(eventType = "*", order = 2)
+        @InboxEventHandler(eventType = "*")
+        @Order(2)
         public void onAnything(InboundEventContext ctx) {
             CALLS.add("order-wildcard");
         }
@@ -57,12 +67,14 @@ class InboxEventDispatcherTest {
 
     @InboxEventListener(source = "Stock")
     public static class IdempotenceListener {
-        @InboxEventHandler(eventType = "Ping", idempotent = true, order = 1)
+        @InboxEventHandler(eventType = "Ping", idempotent = true)
+        @Order(1)
         public void guarded(Ping e) {
             CALLS.add("guarded");
         }
 
-        @InboxEventHandler(eventType = "Ping", idempotent = false, order = 2)
+        @InboxEventHandler(eventType = "Ping", idempotent = false)
+        @Order(2)
         public void always(Ping e) {
             CALLS.add("always");
         }
@@ -71,7 +83,8 @@ class InboxEventDispatcherTest {
     /** Слушатель, чьи handler'ы бросают исключения разных видов. */
     @InboxEventListener(source = "Boom")
     public static class FailingListener {
-        @InboxEventHandler(eventType = "Ping", order = 1)
+        @InboxEventHandler(eventType = "Ping")
+        @Order(1)
         public void permanent(Ping e) {
             throw new IllegalArgumentException("bad input");
         }
@@ -85,6 +98,82 @@ class InboxEventDispatcherTest {
         }
     }
 
+    /** Handler без @Order должен выполняться после handler'а с @Order. */
+    @InboxEventListener(source = "Ordering")
+    public static class DefaultOrderListener {
+        @InboxEventHandler(eventType = "Ping")
+        @Order(1)
+        public void ordered(Ping e) {
+            CALLS.add("ordering:ordered");
+        }
+
+        @InboxEventHandler(eventType = "Ping")
+        public void unordered(Ping e) {
+            CALLS.add("ordering:unordered");
+        }
+    }
+
+    /** Generics-интерфейс с handler-методом (компилятор генерирует bridge-метод). */
+    public interface GenericEventApi<T> {
+        @InboxEventHandler(eventType = "Ping")
+        void handle(T event);
+    }
+
+    @InboxEventListener(source = "Generic")
+    public static class GenericPingListener implements GenericEventApi<Ping> {
+        @Override
+        public void handle(Ping event) {
+            CALLS.add("generic:" + event.text());
+        }
+    }
+
+    /** Составная аннотация, мета-аннотированная @InboxEventHandler, с @AliasFor на eventType. */
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @InboxEventHandler(eventType = "")
+    public @interface PingHandler {
+        @AliasFor(annotation = InboxEventHandler.class, attribute = "eventType")
+        String value();
+    }
+
+    @InboxEventListener(source = "Meta")
+    public static class MetaAnnotatedListener {
+        @PingHandler("Ping")
+        public void onPing(Ping e) {
+            CALLS.add("meta:" + e.text());
+        }
+    }
+
+    /** Интерфейс JDK-прокси: аннотации стоят на интерфейсе. */
+    @InboxEventListener(source = "Proxy")
+    public interface ProxyListenerApi {
+        @InboxEventHandler(eventType = "Ping")
+        void onPing(Ping e);
+    }
+
+    /** Plain-класс: реализация в классе, аннотация @InboxEventHandler только на интерфейсном методе. */
+    public interface InterfaceApi {
+        @InboxEventHandler(eventType = "Ping")
+        void handle(Ping e);
+    }
+
+    @InboxEventListener(source = "Iface")
+    public static class InterfaceMethodListener implements InterfaceApi {
+        @Override
+        public void handle(Ping e) {
+            CALLS.add("iface:" + e.text());
+        }
+    }
+
+    /** Поздно создаваемый (@Lazy) listener — регистрируется в afterSingletonsInstantiated. */
+    @InboxEventListener(source = "Late")
+    public static class LateListener {
+        @InboxEventHandler(eventType = "Ping")
+        public void onPing(Ping e) {
+            CALLS.add("late:" + e.text());
+        }
+    }
+
     @Configuration
     static class Cfg {
         @Bean AnySourceListener anySourceListener() { return new AnySourceListener(); }
@@ -92,6 +181,20 @@ class InboxEventDispatcherTest {
         @Bean IdempotenceListener idempotenceListener() { return new IdempotenceListener(); }
         @Bean FailingListener failingListener() { return new FailingListener(); }
         @Bean TransientListener transientListener() { return new TransientListener(); }
+        @Bean DefaultOrderListener defaultOrderListener() { return new DefaultOrderListener(); }
+        @Bean GenericPingListener genericPingListener() { return new GenericPingListener(); }
+        @Bean MetaAnnotatedListener metaAnnotatedListener() { return new MetaAnnotatedListener(); }
+
+        @Bean ProxyListenerApi proxyListener() {
+            ProxyListenerApi target = e -> CALLS.add("proxy:" + e.text());
+            return (ProxyListenerApi) Proxy.newProxyInstance(
+                    ProxyListenerApi.class.getClassLoader(),
+                    new Class<?>[]{ProxyListenerApi.class},
+                    (proxy, method, args) -> method.invoke(target, args));
+        }
+
+        @Bean InterfaceMethodListener interfaceMethodListener() { return new InterfaceMethodListener(); }
+        @Bean @Lazy LateListener lateListener() { return new LateListener(); }
     }
 
     InboxEventDispatcher dispatcher;
@@ -107,7 +210,7 @@ class InboxEventDispatcherTest {
             }
         };
         dispatcher = new InboxEventDispatcher(ctx, JsonMapper.builder().build(), cfg);
-        dispatcher.afterPropertiesSet();
+        dispatcher.afterSingletonsInstantiated();
     }
 
     private static InboxMessage msg(String source) {
@@ -141,6 +244,19 @@ class InboxEventDispatcherTest {
         assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
         assertThat(CALLS).containsExactlyInAnyOrder("any:hi", "order:hi", "order-wildcard");
         assertThat(CALLS.indexOf("order:hi")).isLessThan(CALLS.indexOf("order-wildcard"));
+    }
+
+    // ---- Порядок: @Order на методе, без @Order — LOWEST_PRECEDENCE ---------------------
+
+    @Test
+    void handlerWithoutOrder_runsAfterOrderedHandler() {
+        var m = msg("Ordering");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(CALLS).contains("ordering:ordered", "ordering:unordered");
+        assertThat(CALLS.indexOf("ordering:ordered")).isLessThan(CALLS.indexOf("ordering:unordered"));
     }
 
     // ---- Баг №2: idempotent=true должен реально работать ------------------------------
@@ -201,5 +317,57 @@ class InboxEventDispatcherTest {
         var outcome = dispatcher.dispatch(m, ctx(m));
 
         assertThat(outcome).isInstanceOf(ProcessingOutcome.Retryable.class);
+    }
+
+    // ---- Прокси-/мета-аннотационная устойчивость ---------------------------------------
+
+    @Test
+    void genericInterfaceHandler_registeredOnce_bridgeNotDuplicated() {
+        var m = msg("Generic");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(Collections.frequency(CALLS, "generic:hi")).isEqualTo(1);
+    }
+
+    @Test
+    void metaAnnotationWithAliasFor_resolvesEventType() {
+        var m = msg("Meta");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(CALLS).contains("meta:hi");
+    }
+
+    @Test
+    void jdkProxyListener_handlersRegisteredFromInterface() {
+        var m = msg("Proxy");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(CALLS).contains("proxy:hi");
+    }
+
+    @Test
+    void handlerAnnotationOnInterfaceMethod_registeredOnTargetBean() {
+        var m = msg("Iface");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(CALLS).contains("iface:hi");
+    }
+
+    @Test
+    void lateCreatedListener_registeredByFirstDispatch() {
+        var m = msg("Late");
+
+        var outcome = dispatcher.dispatch(m, ctx(m));
+
+        assertThat(outcome).isInstanceOf(ProcessingOutcome.Success.class);
+        assertThat(CALLS).contains("late:hi");
     }
 }

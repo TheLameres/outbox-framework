@@ -8,21 +8,34 @@ import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.kafka.util.ProcessingOutcomeClassifier;
 import io.txbox.core.event.DomainEventScanner;
 import io.txbox.core.model.InboxMessage;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.MethodIntrospector;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.Order;
+import org.springframework.util.ClassUtils;
 import tools.jackson.databind.ObjectMapper;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.*;
+import java.lang.reflect.Proxy;
 import java.util.stream.IntStream;
 
 /**
  * Диспетчер событий: находит и вызывает handler-методы по типу события.
  *
- * <p>Инициализируется один раз при старте приложения ({@link #afterPropertiesSet()}):
+ * <p>Инициализируется один раз при старте приложения ({@link #afterSingletonsInstantiated()}):
  * 1. Сканирует все бины с {@code @InboxEventListener} и индексирует их методы
  * по ключу {@code "source:eventType"}.
  * 2. Запускает {@link DomainEventScanner} по настроенным пакетам и строит
@@ -34,11 +47,12 @@ import java.util.stream.IntStream;
  * 2. Резолвит targetType из {@link #registeredTypes} по eventType сообщения
  * (если handler не объявил конкретный тип параметра).
  * 3. Десериализует payload через Jackson ObjectMapper в нужный тип.
- * 4. Вызывает handlers по порядку (via {@code @InboxEventHandler.order}).
+ * 4. Вызывает handlers по порядку, заданному {@code @Order} на методе handler'а
+ * (метод без {@code @Order} получает {@code Ordered.LOWEST_PRECEDENCE}).
  * 5. Классифицирует исключения через {@link ProcessingOutcomeClassifier}.
  */
 @Slf4j
-public class InboxEventDispatcher implements InitializingBean {
+public class InboxEventDispatcher implements SmartInitializingSingleton {
 
     private final Map<String, List<HandlerMethod>> handlersIndex = new LinkedHashMap<>();
 
@@ -69,10 +83,11 @@ public class InboxEventDispatcher implements InitializingBean {
 
     /**
      * Инициализирует handlersIndex и registeredTypes.
-     * Вызывается один раз Spring'ом после сборки контекста.
+     * Вызывается один раз Spring'ом после создания всех singleton-бинов —
+     * listener'ы, созданные поздно в фазе инициализации контекста, также видны.
      */
     @Override
-    public void afterPropertiesSet() {
+    public void afterSingletonsInstantiated() {
         initializeHandlers();
         initializeRegisteredTypes();
     }
@@ -81,40 +96,103 @@ public class InboxEventDispatcher implements InitializingBean {
 
     /**
      * Сканирует бины с {@code @InboxEventListener} и строит handlersIndex.
-     * Аннотация снимается через getSuperclass() на случай CGLIB-прокси.
+     * User-класс резолвится через {@link ClassUtils#getUserClass(Object)} (CGLIB,
+     * scoped proxies); для JDK-прокси обход идёт по интерфейсам прокси-класса,
+     * так как аннотации {@code @InboxEventListener}/{@code @InboxEventHandler}
+     * в этом сценарии стоят на интерфейсе.
      */
     private void initializeHandlers() {
         Map<String, Object> listeners = context.getBeansWithAnnotation(InboxEventListener.class);
 
         for (Object listener : listeners.values()) {
-            Class<?> targetClass = listener.getClass();
-            InboxEventListener listenerAnnotation = targetClass.getAnnotation(InboxEventListener.class);
-            if (listenerAnnotation == null) {
-                targetClass = targetClass.getSuperclass();
-                if (targetClass == null) continue;
-                listenerAnnotation = targetClass.getAnnotation(InboxEventListener.class);
-            }
+            Class<?> userClass = ClassUtils.getUserClass(listener);
+
+            // ClassUtils.getUserClass не разворачивает java.lang.reflect.Proxy:
+            // для JDK-прокси аннотации ищем на его интерфейсах.
+            List<Class<?>> scanTargets = Proxy.isProxyClass(userClass)
+                    ? List.of(userClass.getInterfaces())
+                    : List.of(userClass);
+
+            InboxEventListener listenerAnnotation = scanTargets.stream()
+                    .map(type -> AnnotatedElementUtils.findMergedAnnotation(type, InboxEventListener.class))
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
             if (listenerAnnotation == null) continue;
 
             String sourceFilter = listenerAnnotation.source();
 
-            for (Method method : targetClass.getDeclaredMethods()) {
-                InboxEventHandler handlerAnnotation = method.getAnnotation(InboxEventHandler.class);
-                if (handlerAnnotation == null) continue;
-
-                String eventType = handlerAnnotation.eventType();
-                int order = handlerAnnotation.order();
-
-                String indexKey = formatKey(sourceFilter, eventType);
-                handlersIndex.computeIfAbsent(indexKey, k -> new ArrayList<>())
-                        .add(new HandlerMethod(listener, method, order, handlerAnnotation.idempotent()));
-
-                log.debug("Registered handler: source={}, eventType={}, method={}, order={}",
-                        sourceFilter, eventType, method.getName(), order);
+            for (Class<?> targetClass : scanTargets) {
+                registerHandlerMethods(listener, targetClass, sourceFilter);
             }
         }
 
         handlersIndex.values().forEach(list -> list.sort(Comparator.comparingInt(h -> h.order)));
+    }
+
+    /**
+     * Регистрирует методы {@code targetClass}, помеченные {@code @InboxEventHandler}.
+     *
+     * <p>{@link MethodIntrospector#selectMethods} возвращает most-specific method:
+     * bridge-методы generics-реализаций схлопываются к «своему» методу — двойной
+     * регистрации нет; интерфейсные методы учитываются самим обходом.
+     *
+     * <p>Аннотация читается через {@link AnnotatedElementUtils#findMergedAnnotation}
+     * (merged-аннотации): поддерживаются мета-аннотации, {@code @AliasFor} на
+     * {@code eventType}/{@code idempotent}, а также аннотация, стоящая только на
+     * интерфейсном «исходнике» метода.
+     */
+    private void registerHandlerMethods(Object listener, Class<?> targetClass, String sourceFilter) {
+        Map<Method, InboxEventHandler> handlerMethods = MethodIntrospector.selectMethods(targetClass,
+                (MethodIntrospector.MetadataLookup<InboxEventHandler>) method ->
+                        resolveHandlerAnnotation(targetClass, method));
+
+        handlerMethods.forEach((method, handlerAnnotation) -> {
+            String eventType = handlerAnnotation.eventType();
+            int order = resolveOrder(method);
+
+            String indexKey = formatKey(sourceFilter, eventType);
+            handlersIndex.computeIfAbsent(indexKey, k -> new ArrayList<>())
+                    .add(new HandlerMethod(listener, method, order, handlerAnnotation.idempotent()));
+
+            log.debug("Registered handler: source={}, eventType={}, method={}, order={}",
+                    sourceFilter, eventType, method.getName(), order);
+        });
+    }
+
+    /**
+     * Читает merged-аннотацию {@code @InboxEventHandler} с метода
+     * (мета-аннотации, {@code @AliasFor} на {@code eventType}/{@code idempotent}).
+     * Если на самом методе аннотации нет, проверяет его интерфейсный «исходник»:
+     * аннотация может стоять только на методе интерфейса — метод всё равно
+     * должен зарегистрироваться.
+     */
+    private static InboxEventHandler resolveHandlerAnnotation(Class<?> targetClass, Method method) {
+        InboxEventHandler annotation =
+                AnnotatedElementUtils.findMergedAnnotation(method, InboxEventHandler.class);
+        if (annotation != null) {
+            return annotation;
+        }
+        for (Class<?> iface : targetClass.getInterfaces()) {
+            Method interfaceMethod =
+                    ClassUtils.getMethodIfAvailable(iface, method.getName(), method.getParameterTypes());
+            if (interfaceMethod != null) {
+                annotation = AnnotatedElementUtils.findMergedAnnotation(interfaceMethod, InboxEventHandler.class);
+                if (annotation != null) {
+                    return annotation;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Порядок handler'а — {@code @Order} на методе; без {@code @Order} —
+     * {@code Ordered.LOWEST_PRECEDENCE} (Spring-идиома «без аннотации — последним»).
+     */
+    private static int resolveOrder(Method method) {
+        Order orderAnnotation = AnnotatedElementUtils.findMergedAnnotation(method, Order.class);
+        return orderAnnotation != null ? orderAnnotation.value() : Ordered.LOWEST_PRECEDENCE;
     }
 
     /**
@@ -313,7 +391,7 @@ public class InboxEventDispatcher implements InitializingBean {
             List<HandlerMethod> found = handlersIndex.get(key);
             if (found != null) result.addAll(found);
         }
-        // Порядок задаётся @InboxEventHandler.order по всем найденным индексам (сортировка стабильная)
+        // Порядок задаётся @Order на методе handler'а по всем найденным индексам (сортировка стабильная)
         result.sort(Comparator.comparingInt(HandlerMethod::order));
         return result;
     }

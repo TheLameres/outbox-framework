@@ -10,13 +10,25 @@ import java.lang.annotation.*;
  *   <li>{@link io.txbox.consumer.model.InboundEventContext} (опционально) — метаданные</li>
  * </ul>
  *
- * <p>Метод должен быть {@code @Transactional} — обработка идёт в одной TX,
- * где также сохраняется статус в inbox-таблице.
+ * <p>Метод НЕ должен быть помечен {@code @Transactional}: транзакцию открывает
+ * {@code InboxKafkaListener}, и handler исполняется внутри неё — обработка
+ * идёт в одной TX, где также сохраняется статус в inbox-таблице.
+ * {@code @Transactional} на методе handler'а создал бы вторую транзакционную
+ * границу и лишнюю проксификацию, нарушая семантику «обработка + inbox-отметка
+ * в одной транзакции».
+ *
+ * <p>Порядок вызова среди handler'ов одного eventType задаётся
+ * {@code @org.springframework.core.annotation.Order} на методе handler'а.
+ * Метод без {@code @Order} получает {@code Ordered.LOWEST_PRECEDENCE}
+ * (выполняется последним).
  *
  * <p>Исключение → {@link io.txbox.consumer.outcome.ProcessingOutcome.Retryable}
  * (если не маркирована как {@code Fatal} через {@code fromThrowable}).
+ *
+ * <p>Допускает мета-использование: может применяться на других
+ * {@code @interface}-декларациях для создания составных аннотаций.
  */
-@Target(ElementType.METHOD)
+@Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface InboxEventHandler {
@@ -37,10 +49,4 @@ public @interface InboxEventHandler {
      * (нужно, если побочный эффект сам идемпотентен или должен повторяться).
      */
     boolean idempotent() default true;
-
-    /**
-     * Порядок выполнения среди handlers того же eventType.
-     * Меньшее значение = раньше. Используется @Order у Spring.
-     */
-    int order() default 0;
 }

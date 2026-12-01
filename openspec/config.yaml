@@ -3,8 +3,10 @@ context: |
   TxBox — библиотека паттернов Transactional Outbox/Inbox для микросервисов на Spring Boot.
   README.md — единый источник правды по проекту; AGENTS.md — инварианты для агентов.
   Ключевые инварианты:
-  - Методы @InboxEventHandler не помечать @Transactional: транзакцию открывает InboxKafkaListener,
-    иначе CGLIB-прокси лишает диспетчер аннотаций обработчиков.
+  - Методы @InboxEventHandler держать без @Transactional: транзакцию открывает InboxKafkaListener,
+    и обработчик исполняется внутри неё — обработка и отметка в inbox идут в одной транзакции.
+    @Transactional на методе создал бы вторую транзакционную границу и лишнюю проксификацию
+    внутри уже открытой TX.
   - OutboxPoller — три отдельные транзакции (claim / publish вне транзакции / applyOutcomes),
     это осознанное решение, не объединять.
   - @DomainEvent всегда с явным eventType, уникальным в общем топике.

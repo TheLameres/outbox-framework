@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.*;
@@ -80,7 +81,8 @@ class InboxKafkaListenerTest {
         when(dispatcher.dispatch(any(), any(), anyBoolean()))
                 .thenReturn(new ProcessingOutcome.Retryable(id, "db down", new RuntimeException()));
 
-        listener.listen(record(0, 1), ack);
+        assertThatThrownBy(() -> listener.listen(record(0, 1), ack))
+                .isInstanceOf(RuntimeException.class);
 
         verify(ack, never()).acknowledge();
     }

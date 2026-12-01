@@ -6,7 +6,7 @@ import java.lang.annotation.*;
 
 /**
  * Маркер класса-слушателя входящих событий.
- * Все методы с @InboxEventHandler будут регистрироваться в InboxHandlerRegistry.
+ * Все методы с @InboxEventHandler будут регистрироваться в InboxEventDispatcher.
  *
  * <pre>{@code
  * @InboxEventListener(source = "Order")
@@ -16,7 +16,6 @@ import java.lang.annotation.*;
  *     private final NotificationService notifications;
  *
  *     @InboxEventHandler(eventType = "OrderCreated")
- *     @Transactional
  *     public void onCreated(OrderEvent.Created event, InboundEventContext ctx) {
  *         notifications.notifyCreated(event.orderId(), event.total());
  *     }

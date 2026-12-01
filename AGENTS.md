@@ -28,7 +28,7 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
 
 Эти правила фиксированы; изменение — только через осознанное решение с правкой README и этого файла.
 
-- Методы `@InboxEventHandler` держатся без `@Transactional`: транзакцию открывает `InboxKafkaListener`, а `@Transactional` превратил бы бин в CGLIB-прокси, у которого диспетчер не найдёт аннотаций обработчиков.
+- Методы `@InboxEventHandler` держатся без `@Transactional`: транзакцию открывает `InboxKafkaListener`, и обработчик исполняется внутри неё — обработка и отметка в inbox идут в одной транзакции. `@Transactional` на методе создал бы вторую транзакционную границу и лишнюю проксификацию внутри уже открытой TX.
 - `OutboxPoller` — три отдельные транзакции, это осознанное решение: claim (`REQUIRES_NEW`, `FOR UPDATE SKIP LOCKED` → `IN_FLIGHT`), publish вне транзакции (параллельно на виртуальных потоках), applyOutcomes (`REQUIRES_NEW`: `PROCESSED` / назад в `PENDING` / `FAILED`).
 - `@DomainEvent` всегда с явным `eventType` — имя едет в заголовок `txbox-event-type` и должно быть уникальным в общем топике.
 - Ключ партиции Kafka = `aggregateId` — сохраняет порядок событий одного агрегата.

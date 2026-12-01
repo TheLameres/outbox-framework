@@ -13,8 +13,9 @@ import lombok.extern.slf4j.Slf4j;
  * Реакции бариста на события склада и заказов.
  *
  * <p>На методах намеренно нет {@code @Transactional}: транзакцию открывает
- * {@code InboxKafkaListener}. См. {@code InventoryOrderListener} — там же
- * объяснение, почему {@code @Transactional} на обработчике ломает регистрацию.
+ * {@code InboxKafkaListener}, и handler исполняется внутри неё. Вторая
+ * транзакционная граница недопустима — обработка и отметка в inbox должны
+ * идти в одной транзакции.
  */
 @InboxEventListener(source = InventoryEvents.AGGREGATE_TYPE)
 @Slf4j
