@@ -14,7 +14,6 @@ import lombok.ToString;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.SequencedMap;
 
 /**
  * JPA-сущность inbox. Расширяет {@link AbstractMessageEntity},
@@ -92,7 +91,7 @@ public class InboxMessageEntity extends AbstractMessageEntity {
     }
 
     public InboxMessage toMessage() {
-        SequencedMap<String, String> hdrs = new LinkedHashMap<>(headers);
+        var hdrs = new LinkedHashMap<>(headers);
         return new InboxMessage(
                 messageId, source, sourceId, eventType, payload, hdrs,
                 /* timestamp = */ receivedAt, receivedAt, partition, offset);

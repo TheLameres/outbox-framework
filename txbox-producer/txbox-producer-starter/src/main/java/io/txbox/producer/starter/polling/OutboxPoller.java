@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 
 /**
@@ -49,7 +48,7 @@ public class OutboxPoller {
 
     public void poll() {
         // TX#2 — захват пачки
-        List<OutboxMessage> batch = store.claimBatch(properties.polling().batchSize());
+        var batch = store.claimBatch(properties.polling().batchSize());
         if (batch.isEmpty()) return;
 
         log.debug("OutboxPoller: claimed {} messages", batch.size());
@@ -62,17 +61,16 @@ public class OutboxPoller {
     }
 
     private List<PublishOutcome> publishConcurrently(List<OutboxMessage> batch) {
-        List<Future<PublishOutcome>> futures = new ArrayList<>(batch.size());
-        for (OutboxMessage msg : batch) {
-            futures.add(executor.submit(() -> {
-                semaphore.acquire();
-                try {
-                    return publisher.publish(msg);
-                } finally {
-                    semaphore.release();
-                }
-            }));
-        }
+        var futures = batch.stream()
+                .map(msg -> executor.submit(() -> {
+                    semaphore.acquire();
+                    try {
+                        return publisher.publish(msg);
+                    } finally {
+                        semaphore.release();
+                    }
+                }))
+                .toList();
 
         List<PublishOutcome> outcomes = new ArrayList<>(batch.size());
         for (int i = 0; i < futures.size(); i++) {

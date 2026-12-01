@@ -14,7 +14,6 @@ import lombok.ToString;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.SequencedMap;
 
 /**
  * JPA-сущность outbox. Расширяет {@link AbstractMessageEntity},
@@ -85,7 +84,7 @@ public class OutboxEventEntity extends AbstractMessageEntity {
     }
 
     public OutboxMessage toMessage() {
-        SequencedMap<String, String> hdrs = new LinkedHashMap<>(headers);
+        var hdrs = new LinkedHashMap<>(headers);
         return new OutboxMessage(
                 messageId, aggregateType, aggregateId,
                 eventType, payload, hdrs, createdAt, attempt);

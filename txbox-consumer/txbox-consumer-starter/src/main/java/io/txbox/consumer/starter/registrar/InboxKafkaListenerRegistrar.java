@@ -3,7 +3,6 @@ package io.txbox.consumer.starter.registrar;
 import io.txbox.consumer.kafka.configuration.InboxConfiguration;
 import io.txbox.consumer.kafka.listener.InboxKafkaListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.kafka.config.KafkaListenerContainerFactory;

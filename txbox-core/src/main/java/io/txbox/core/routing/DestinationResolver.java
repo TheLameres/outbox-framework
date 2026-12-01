@@ -3,6 +3,7 @@ package io.txbox.core.routing;
 import io.txbox.core.model.OutboxMessage;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -28,7 +29,7 @@ public sealed interface DestinationResolver
 
         @Override
         public String resolve(OutboxMessage message) {
-            return message.aggregateType().toLowerCase(java.util.Locale.ROOT) + suffix;
+            return message.aggregateType().toLowerCase(Locale.ROOT) + suffix;
         }
     }
 

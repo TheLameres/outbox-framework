@@ -1,6 +1,7 @@
 package io.txbox.consumer.model;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.UUID;
 
@@ -20,7 +21,7 @@ public record InboundEventContext(
     /**
      * Удобный хелпер: получить заголовок по ключу.
      */
-    public String header(String key) {
-        return headers.get(key);
+    public Optional<String> header(String key) {
+        return Optional.ofNullable(headers.get(key));
     }
 }

@@ -69,8 +69,8 @@ public class OutboxTemplate {
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private OutboxMessage toMessage(Object event, String aggregateType, String aggregateId) {
-        String eventType = resolveEventType(event);
-        String payload = serialize(event);
+        var eventType = resolveEventType(event);
+        var payload = serialize(event);
         return OutboxMessage.of(aggregateType, aggregateId, eventType, payload);
     }
 
@@ -81,14 +81,14 @@ public class OutboxTemplate {
      * @throws IllegalArgumentException если класс не помечен {@code @DomainEvent}
      */
     private String resolveEventType(Object event) {
-        Class<?> clazz = event.getClass();
-        DomainEvent annotation = clazz.getAnnotation(DomainEvent.class);
+        var clazz = event.getClass();
+        var annotation = clazz.getAnnotation(DomainEvent.class);
         if (annotation == null) {
             throw new IllegalArgumentException(
                     "Event class " + clazz.getName() + " is not annotated with @DomainEvent. " +
                     "Add @DomainEvent to the event class or record.");
         }
-        String explicit = annotation.eventType();
+        var explicit = annotation.eventType();
         return explicit.isBlank() ? clazz.getSimpleName() : explicit;
     }
 

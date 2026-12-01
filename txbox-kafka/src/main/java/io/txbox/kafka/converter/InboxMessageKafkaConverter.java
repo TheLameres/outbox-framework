@@ -56,7 +56,7 @@ public final class InboxMessageKafkaConverter {
         );
     }
 
-    private static SequencedMap<String, String> extractHeaders(Headers kafkaHeaders) {
+    public static SequencedMap<String, String> extractHeaders(Headers kafkaHeaders) {
         var result = new LinkedHashMap<String, String>();
         kafkaHeaders.forEach(h ->
                 result.put(h.key(), new String(h.value(), StandardCharsets.UTF_8)));

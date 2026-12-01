@@ -1,6 +1,7 @@
 package io.txbox.core.model;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.UUID;
 
@@ -23,9 +24,9 @@ public sealed interface Message permits OutboxMessage, InboxMessage {
     Instant timestamp();
 
     /**
-     * Удобный хелпер: получить заголовок по ключу (null если отсутствует).
+     * Удобный хелпер: получить заголовок по ключу.
      */
-    default String header(String key) {
-        return headers().get(key);
+    default Optional<String> header(String key) {
+        return Optional.ofNullable(headers().get(key));
     }
 }

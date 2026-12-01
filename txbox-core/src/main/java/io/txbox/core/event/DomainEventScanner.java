@@ -5,7 +5,10 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Сканирует classpath в заданных пакетах и строит реестр доменных событий:
@@ -52,30 +55,29 @@ public class DomainEventScanner {
      * @return Map&lt;eventType, Class&lt;?&gt;&gt; — все найденные @DomainEvent классы
      */
     public Map<String, Class<?>> scan() {
-        Map<String, Class<?>> result = new LinkedHashMap<>();
+        var result = new LinkedHashMap<String, Class<?>>();
 
         // useDefaultFilters=false: отключаем стандартные фильтры (@Component и т.д.),
         // чтобы сканировать только то, что явно добавим ниже.
-        ClassPathScanningCandidateComponentProvider provider =
-                new ClassPathScanningCandidateComponentProvider(false);
+        var provider = new ClassPathScanningCandidateComponentProvider(false);
         provider.addIncludeFilter(new AnnotationTypeFilter(DomainEvent.class));
 
         for (String basePackage : basePackages) {
-            Set<BeanDefinition> candidates = provider.findCandidateComponents(basePackage);
+            var candidates = provider.findCandidateComponents(basePackage);
 
             for (BeanDefinition bd : candidates) {
-                String className = bd.getBeanClassName();
+                var className = bd.getBeanClassName();
                 if (className == null) continue;
 
                 try {
                     // initialize=false: не вызывать static-блоки — безопасно
                     // для records и immutable value objects без static state.
-                    Class<?> clazz = Class.forName(className, false, classLoader);
+                    var clazz = Class.forName(className, false, classLoader);
 
-                    DomainEvent annotation = clazz.getAnnotation(DomainEvent.class);
+                    var annotation = clazz.getAnnotation(DomainEvent.class);
                     if (annotation == null) continue;
 
-                    String eventType = annotation.eventType().isBlank()
+                    var eventType = annotation.eventType().isBlank()
                             ? clazz.getSimpleName()
                             : annotation.eventType();
 

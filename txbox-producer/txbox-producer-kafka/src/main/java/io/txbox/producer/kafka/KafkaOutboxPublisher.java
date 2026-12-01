@@ -10,7 +10,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.RetriableException;
+import org.apache.kafka.common.errors.SerializationException;
 
 /**
  * Kafka-реализация OutboxPublisher.
@@ -26,13 +32,13 @@ public class KafkaOutboxPublisher implements OutboxPublisher {
     private final DestinationResolver destinationResolver;
     private final Duration sendTimeout;
 
-    private static PublishOutcome classifyKafkaError(java.util.UUID messageId, Throwable cause) {
+    private static PublishOutcome classifyKafkaError(UUID messageId, Throwable cause) {
         return switch (cause) {
-            case org.apache.kafka.common.errors.RetriableException r ->
+            case RetriableException r ->
                     new PublishOutcome.Retryable(messageId, "kafka retriable: " + r.getMessage(), r);
-            case org.apache.kafka.common.errors.RecordTooLargeException r ->
+            case RecordTooLargeException r ->
                     new PublishOutcome.Fatal(messageId, "record too large", r);
-            case org.apache.kafka.common.errors.SerializationException r ->
+            case SerializationException r ->
                     new PublishOutcome.Fatal(messageId, "serialization failed", r);
             default -> new PublishOutcome.Retryable(messageId, cause.getMessage(), cause);
         };
@@ -40,7 +46,7 @@ public class KafkaOutboxPublisher implements OutboxPublisher {
 
     @Override
     public PublishOutcome publish(OutboxMessage message) {
-        String topic = destinationResolver.resolve(message);
+        var topic = destinationResolver.resolve(message);
         long startNs = System.nanoTime();
 
         var record = OutboxMessageKafkaConverter.toProducerRecord(message, topic);
@@ -55,11 +61,11 @@ public class KafkaOutboxPublisher implements OutboxPublisher {
             Thread.currentThread().interrupt();
             return new PublishOutcome.Retryable(message.messageId(), "interrupted", e);
 
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             return classifyKafkaError(message.messageId(), cause);
 
-        } catch (java.util.concurrent.TimeoutException e) {
+        } catch (TimeoutException e) {
             return new PublishOutcome.Retryable(message.messageId(), "send timeout", e);
         }
     }

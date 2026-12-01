@@ -1,6 +1,5 @@
 package io.txbox.producer.starter.health;
 
-import io.txbox.core.store.MessageStats;
 import io.txbox.producer.jpa.store.JpaOutboxStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.health.contributor.Health;
@@ -22,14 +21,14 @@ public class OutboxHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
-        MessageStats stats = store.getStats();
+        var stats = store.getStats();
         var builder = Health.up()
                 .withDetail("pending", stats.pending())
                 .withDetail("inFlight", stats.inFlight())
                 .withDetail("failed", stats.failed());
 
         if (stats.oldestUnprocessed() != null) {
-            Duration lag = Duration.between(stats.oldestUnprocessed(), Instant.now());
+            var lag = Duration.between(stats.oldestUnprocessed(), Instant.now());
             builder.withDetail("oldestPendingAge", lag.toString());
             if (lag.compareTo(UNHEALTHY_LAG) > 0) {
                 return builder.down()

@@ -5,13 +5,12 @@ import io.txbox.consumer.store.InboxStore;
 import io.txbox.core.store.MessageStats;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 
 /**
  * Метрики для inbox.
  * Публикует в Micrometer счётчики RECEIVED, PROCESSED, FAILED.
+ * Регистрируется как бин в InboxAutoConfiguration.
  */
-@Component
 @RequiredArgsConstructor
 public class InboxMetrics {
 

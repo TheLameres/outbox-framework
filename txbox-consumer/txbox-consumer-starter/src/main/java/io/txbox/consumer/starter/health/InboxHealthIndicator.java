@@ -1,12 +1,12 @@
 package io.txbox.consumer.starter.health;
 
 import io.txbox.consumer.store.InboxStore;
-import io.txbox.core.store.MessageStats;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.health.contributor.Status;
-import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 /**
  * Health indicator для inbox.
@@ -15,12 +15,14 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class InboxHealthIndicator implements HealthIndicator {
 
+    private static final Duration UNHEALTHY_AGE = Duration.ofMinutes(5);
+
     private final InboxStore store;
 
     @Override
     public Health health() {
         try {
-            MessageStats stats = store.getStats();
+            var stats = store.getStats();
 
             // Считаем UP если:
             // - нет FAILED сообщений, или их немного
@@ -34,7 +36,7 @@ public class InboxHealthIndicator implements HealthIndicator {
 
             if (stats.oldestUnprocessed() != null) {
                 long ageMs = System.currentTimeMillis() - stats.oldestUnprocessed().toEpochMilli();
-                if (ageMs > 300_000) {  // 5 minutes
+                if (ageMs > UNHEALTHY_AGE.toMillis()) {
                     return Health.status(Status.OUT_OF_SERVICE)
                             .withDetail("oldest_received_age_ms", ageMs)
                             .withDetail("received_count", stats.received())
@@ -44,8 +46,8 @@ public class InboxHealthIndicator implements HealthIndicator {
 
             return Health.up()
                     .withDetail("received", stats.received())
-                    .withDetail("processed", stats.received())
-                    .withDetail("failed", stats.received())
+                    .withDetail("processed", stats.processed())
+                    .withDetail("failed", stats.failed())
                     .build();
 
         } catch (Exception e) {

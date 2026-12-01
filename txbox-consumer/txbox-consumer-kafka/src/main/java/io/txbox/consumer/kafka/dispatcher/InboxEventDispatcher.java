@@ -8,14 +8,17 @@ import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.kafka.util.ProcessingOutcomeClassifier;
 import io.txbox.core.event.DomainEventScanner;
 import io.txbox.core.model.InboxMessage;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
@@ -26,11 +29,6 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.util.ClassUtils;
 import tools.jackson.databind.ObjectMapper;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
-import java.util.stream.IntStream;
 
 /**
  * Диспетчер событий: находит и вызывает handler-методы по типу события.
@@ -102,25 +100,25 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * в этом сценарии стоят на интерфейсе.
      */
     private void initializeHandlers() {
-        Map<String, Object> listeners = context.getBeansWithAnnotation(InboxEventListener.class);
+        var listeners = context.getBeansWithAnnotation(InboxEventListener.class);
 
         for (Object listener : listeners.values()) {
-            Class<?> userClass = ClassUtils.getUserClass(listener);
+            var userClass = ClassUtils.getUserClass(listener);
 
             // ClassUtils.getUserClass не разворачивает java.lang.reflect.Proxy:
             // для JDK-прокси аннотации ищем на его интерфейсах.
-            List<Class<?>> scanTargets = Proxy.isProxyClass(userClass)
+            var scanTargets = Proxy.isProxyClass(userClass)
                     ? List.of(userClass.getInterfaces())
                     : List.of(userClass);
 
-            InboxEventListener listenerAnnotation = scanTargets.stream()
+            var listenerAnnotation = scanTargets.stream()
                     .map(type -> AnnotatedElementUtils.findMergedAnnotation(type, InboxEventListener.class))
                     .filter(Objects::nonNull)
                     .findFirst()
                     .orElse(null);
             if (listenerAnnotation == null) continue;
 
-            String sourceFilter = listenerAnnotation.source();
+            var sourceFilter = listenerAnnotation.source();
 
             for (Class<?> targetClass : scanTargets) {
                 registerHandlerMethods(listener, targetClass, sourceFilter);
@@ -143,7 +141,7 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * интерфейсном «исходнике» метода.
      */
     private void registerHandlerMethods(Object listener, Class<?> targetClass, String sourceFilter) {
-        Map<Method, InboxEventHandler> handlerMethods = MethodIntrospector.selectMethods(targetClass,
+        var handlerMethods = MethodIntrospector.selectMethods(targetClass,
                 (MethodIntrospector.MetadataLookup<InboxEventHandler>) method ->
                         resolveHandlerAnnotation(targetClass, method));
 
@@ -191,7 +189,7 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * {@code Ordered.LOWEST_PRECEDENCE} (Spring-идиома «без аннотации — последним»).
      */
     private static int resolveOrder(Method method) {
-        Order orderAnnotation = AnnotatedElementUtils.findMergedAnnotation(method, Order.class);
+        var orderAnnotation = AnnotatedElementUtils.findMergedAnnotation(method, Order.class);
         return orderAnnotation != null ? orderAnnotation.value() : Ordered.LOWEST_PRECEDENCE;
     }
 
@@ -203,8 +201,8 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * которые регистрирует аннотация {@code @SpringBootApplication}.
      */
     private void initializeRegisteredTypes() {
-        List<String> packages = resolveBasePackages();
-        DomainEventScanner scanner = new DomainEventScanner(packages, getClass().getClassLoader());
+        var packages = resolveBasePackages();
+        var scanner = new DomainEventScanner(packages, getClass().getClassLoader());
         registeredTypes.putAll(scanner.scan());
 
         log.info("InboxEventDispatcher initialized: {} handler(s), {} domain type(s)",
@@ -217,7 +215,7 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * Приоритет: явная конфигурация → AutoConfigurationPackages.
      */
     private List<String> resolveBasePackages() {
-        List<String> configured = properties.domainEventBasePackages();
+        var configured = properties.domainEventBasePackages();
         if (!configured.isEmpty()) {
             return configured;
         }
@@ -253,7 +251,7 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      */
     public ProcessingOutcome dispatch(InboxMessage message, InboundEventContext context,
                                       boolean alreadyProcessed) {
-        List<HandlerMethod> handlers = findHandlers(message.source(), message.eventType());
+        var handlers = findHandlers(message.source(), message.eventType());
 
         if (handlers.isEmpty()) {
             log.warn("No handlers found for source={}, eventType={}",
@@ -317,11 +315,12 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
                                InboundEventContext context)
             throws InvocationTargetException, IllegalAccessException {
 
-        Method method = handler.method;
-        Class<?>[] paramTypes = method.getParameterTypes();
-        Object[] args = new Object[paramTypes.length];
-
-        IntStream.range(0, paramTypes.length).forEachOrdered(i -> args[i] = paramTypes[i] == InboundEventContext.class ? context : deserializePayload(message, paramTypes[i]));
+        var method = handler.method;
+        var paramTypes = method.getParameterTypes();
+        var args = IntStream.range(0, paramTypes.length)
+                .mapToObj(i -> paramTypes[i] == InboundEventContext.class
+                        ? context : deserializePayload(message, paramTypes[i]))
+                .toArray();
 
         method.invoke(handler.listener, args);
     }
@@ -379,21 +378,20 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
     private List<HandlerMethod> findHandlers(String source, String eventType) {
         // Ключи: точный source и "любой source" (пустой source у @InboxEventListener),
         // для каждого — точный eventType и wildcard "*".
-        // LinkedHashSet: если source пуст, два набора ключей совпадают — не дублируем вызовы.
-        Set<String> keys = new LinkedHashSet<>();
-        keys.add(formatKey(source, eventType));
-        keys.add(formatKey(source, "*"));
-        keys.add(formatKey("", eventType));
-        keys.add(formatKey("", "*"));
+        // distinct(): если source пуст, два набора ключей совпадают — не дублируем вызовы.
+        var keys = Stream.of(
+                formatKey(source, eventType),
+                formatKey(source, "*"),
+                formatKey("", eventType),
+                formatKey("", "*")).distinct();
 
-        List<HandlerMethod> result = new ArrayList<>();
-        for (String key : keys) {
-            List<HandlerMethod> found = handlersIndex.get(key);
-            if (found != null) result.addAll(found);
-        }
         // Порядок задаётся @Order на методе handler'а по всем найденным индексам (сортировка стабильная)
-        result.sort(Comparator.comparingInt(HandlerMethod::order));
-        return result;
+        return keys
+                .map(handlersIndex::get)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .sorted(Comparator.comparingInt(HandlerMethod::order))
+                .toList();
     }
 
     private String formatKey(String source, String eventType) {

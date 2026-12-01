@@ -1,15 +1,18 @@
 package io.txbox.consumer.starter.config;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.consumer.jpa.store.JpaInboxStore;
 import io.txbox.consumer.kafka.configuration.InboxConfiguration;
 import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.kafka.listener.InboxKafkaListener;
 import io.txbox.consumer.starter.health.InboxHealthIndicator;
+import io.txbox.consumer.starter.metrics.InboxMetrics;
 import io.txbox.consumer.starter.registrar.InboxKafkaListenerRegistrar;
 import io.txbox.consumer.store.InboxStore;
 import io.txbox.jpa.SharedJpaAutoConfiguration;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
@@ -108,5 +111,11 @@ public class InboxAutoConfiguration {
     @Bean
     public InboxHealthIndicator inboxHealthIndicator(InboxStore inboxStore) {
         return new InboxHealthIndicator(inboxStore);
+    }
+
+    @Bean
+    public InboxMetrics inboxMetrics(InboxStore inboxStore,
+                                     ObjectProvider<MeterRegistry> meters) {
+        return new InboxMetrics(inboxStore, meters.getIfAvailable(SimpleMeterRegistry::new));
     }
 }

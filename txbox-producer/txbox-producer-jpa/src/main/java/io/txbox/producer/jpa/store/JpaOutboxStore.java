@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -48,7 +47,7 @@ public class JpaOutboxStore
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<OutboxMessage> claimBatch(int batchSize) {
-        List<OutboxEventEntity> batch = repository.claimBatch(batchSize);
+        var batch = repository.claimBatch(batchSize);
         batch.forEach(OutboxEventEntity::markInFlight);
         // flush внутри TX — обновляет статус до IN_FLIGHT до коммита
         repository.flush();
@@ -60,7 +59,7 @@ public class JpaOutboxStore
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void applyOutcomes(List<PublishOutcome> outcomes, int maxRetries) {
-        Map<UUID, OutboxEventEntity> entities = repository
+        var entities = repository
                 .findAllById(outcomes.stream().map(PublishOutcome::messageId).toList())
                 .stream()
                 .collect(Collectors.toMap(e -> e.getMessageId(), Function.identity()));
@@ -107,7 +106,7 @@ public class JpaOutboxStore
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int reclaimStale(Duration timeout) {
-        Instant before = Instant.now().minus(timeout);
+        var before = Instant.now().minus(timeout);
         int count = repository.reclaimStale(before);
         if (count > 0) log.info("Reclaimed {} stale IN_FLIGHT messages", count);
         return count;

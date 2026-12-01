@@ -1,11 +1,11 @@
 package io.txbox.consumer.kafka.listener;
 
-import io.txbox.consumer.kafka.configuration.InboxConfiguration;
 import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.model.InboundEventContext;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;
 import io.txbox.core.model.InboxMessage;
+import io.txbox.kafka.converter.InboxMessageKafkaConverter;
 import io.txbox.kafka.header.TxBoxHeaders;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -15,8 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.SequencedMap;
 import java.util.UUID;
 
 /**
@@ -69,8 +67,8 @@ public class InboxKafkaListener {
 
     @Transactional
     public void listen(ConsumerRecord<String, String> record, Acknowledgment ack) {
-        int partition = record.partition();
-        long offset = record.offset();
+        var partition = record.partition();
+        var offset = record.offset();
 
         try {
             // 1. Дедупликация
@@ -85,9 +83,7 @@ public class InboxKafkaListener {
             }
 
             // 2. Извлекаем заголовки
-            SequencedMap<String, String> headers = new LinkedHashMap<>();
-            record.headers().forEach(h ->
-                    headers.put(h.key(), new String(h.value(), StandardCharsets.UTF_8)));
+            var headers = InboxMessageKafkaConverter.extractHeaders(record.headers());
 
             // 3. Читаем txbox-метаданные через TxBoxHeaders-константы
             UUID messageId = parseUUID(headers.get(TxBoxHeaders.MESSAGE_ID), partition, offset);
@@ -98,13 +94,13 @@ public class InboxKafkaListener {
             Instant receivedAt = Instant.ofEpochMilli(record.timestamp());
 
             // 4. Собираем InboxMessage
-            InboxMessage message = new InboxMessage(
+            var message = new InboxMessage(
                     messageId, source, sourceId, eventType,
                     record.value(), headers,
                     occurredAt, receivedAt,
                     partition, offset);
 
-            InboundEventContext context = new InboundEventContext(
+            var context = new InboundEventContext(
                     messageId, source, sourceId, eventType, headers,
                     occurredAt, receivedAt);
 
