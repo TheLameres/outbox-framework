@@ -1,32 +1,22 @@
 schema: spec-driven
+context: |
+  TxBox — библиотека паттернов Transactional Outbox/Inbox для микросервисов на Spring Boot.
+  README.md — единый источник правды по проекту; AGENTS.md — инварианты для агентов.
+  Ключевые инварианты:
+  - Методы @InboxEventHandler не помечать @Transactional: транзакцию открывает InboxKafkaListener,
+    иначе CGLIB-прокси лишает диспетчер аннотаций обработчиков.
+  - OutboxPoller — три отдельные транзакции (claim / publish вне транзакции / applyOutcomes),
+    это осознанное решение, не объединять.
+  - @DomainEvent всегда с явным eventType, уникальным в общем топике.
+  - Ключ партиции Kafka = aggregateId — сохраняет порядок событий одного агрегата.
+  - Сборка — Maven multi-module реактор; интеграционные тесты требуют Docker (Testcontainers).
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
-
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+rules:
+  proposal:
+    - Писать артефакт на русском языке
+    - Явно указывать, что вне скоупа change
+  specs:
+    - Писать артефакт на русском языке
+  tasks:
+    - Писать артефакт на русском языке
+    - Дробить задачи на маленькие проверяемые шаги
