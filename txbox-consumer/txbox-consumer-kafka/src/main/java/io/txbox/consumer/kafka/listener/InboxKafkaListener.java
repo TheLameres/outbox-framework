@@ -4,19 +4,12 @@ import io.txbox.consumer.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.model.InboundEventContext;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;
-import io.txbox.core.model.InboxMessage;
 import io.txbox.core.model.MessagePosition;
 import io.txbox.kafka.converter.InboxMessageKafkaConverter;
-import io.txbox.core.header.TxBoxHeaders;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.UUID;
 
 /**
  * Kafka-слушатель входящих событий.
@@ -28,7 +21,7 @@ import java.util.UUID;
  * <p>Цикл обработки (одна TX):
  * <ol>
  *   <li>Дедупликация по (partition, offset)</li>
- *   <li>Сборка InboxMessage из ConsumerRecord через TxBoxHeaders</li>
+ *   <li>Сборка InboxMessage из ConsumerRecord через InboxMessageKafkaConverter</li>
  *   <li>save → dispatch → applyOutcome</li>
  *   <li>ack только при Success / Fatal / Skipped; Retryable — без ack</li>
  * </ol>
@@ -43,27 +36,6 @@ public class InboxKafkaListener {
     public InboxKafkaListener(InboxStore store, InboxEventDispatcher dispatcher) {
         this.store = store;
         this.dispatcher = dispatcher;
-    }
-
-    private static UUID parseUUID(String value, int partition, long offset) {
-        if (value != null && !value.isBlank()) {
-            try {
-                return UUID.fromString(value);
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
-        return UUID.nameUUIDFromBytes(
-                (partition + ":" + offset).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static Instant parseInstant(String value) {
-        if (value != null && !value.isBlank()) {
-            try {
-                return Instant.parse(value);
-            } catch (Exception ignored) {
-            }
-        }
-        return Instant.now();
     }
 
     @Transactional
@@ -84,41 +56,26 @@ public class InboxKafkaListener {
                 return;
             }
 
-            // 2. Извлекаем заголовки
-            var headers = InboxMessageKafkaConverter.extractHeaders(record.headers());
-
-            // 3. Читаем txbox-метаданные через TxBoxHeaders-константы
-            UUID messageId = parseUUID(headers.get(TxBoxHeaders.MESSAGE_ID), partition, offset);
-            String source = headers.getOrDefault(TxBoxHeaders.AGGREGATE_TYPE, record.topic());
-            String sourceId = record.key() != null ? record.key() : "";
-            String eventType = headers.getOrDefault(TxBoxHeaders.EVENT_TYPE, "Unknown");
-            Instant occurredAt = parseInstant(headers.get(TxBoxHeaders.OCCURRED_AT));
-            Instant receivedAt = Instant.ofEpochMilli(record.timestamp());
-
-            // 4. Собираем InboxMessage
-            var message = new InboxMessage(
-                    messageId, source, sourceId, eventType,
-                    record.value(), headers,
-                    occurredAt, receivedAt,
-                    position);
-
+            // 2. Конвертируем ConsumerRecord в InboxMessage
+            var message = InboxMessageKafkaConverter.convert(record);
+            var messageId = message.messageId();
             var context = new InboundEventContext(
-                    messageId, source, sourceId, eventType, headers,
-                    occurredAt, receivedAt);
+                    messageId, message.source(), message.sourceId(), message.eventType(),
+                    message.headers(), message.timestamp(), message.receivedAt());
 
-            // 5. Дедупликация по messageId: то же событие под другим (partition, offset) —
+            // 3. Дедупликация по messageId: то же событие под другим (partition, offset) —
             //    ребаланс, повторная публикация после reclaimStale. Позиционная проверка выше
             //    такой дубликат не ловит. true только для ЗАВЕРШЁННЫХ записей.
             boolean alreadyProcessed = store.wasProcessed(messageId);
 
-            // 6. Сохраняем как RECEIVED в той же TX, что и handler
+            // 4. Сохраняем как RECEIVED в той же TX, что и handler
             //    (save() идемпотентен: по позиции и по messageId)
             store.save(message);
 
-            // 7. Диспетчеризуем
+            // 5. Диспетчеризуем
             ProcessingOutcome outcome = dispatcher.dispatch(message, context, alreadyProcessed);
 
-            // 8. Применяем исход
+            // 6. Применяем исход
             applyOutcome(outcome, ack, alreadyProcessed);
 
         } catch (Exception e) {

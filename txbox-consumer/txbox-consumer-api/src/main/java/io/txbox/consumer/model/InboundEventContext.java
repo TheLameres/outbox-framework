@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Контекст входящего события — передаётся в handler-метод наряду с десериализованным event.
- * Позволяет осуществить доступ к метаданным (partition/offset, headers, timestamp).
+ * Содержит идентификаторы, source/eventType, headers и timestamps Kafka или RabbitMQ.
  */
 public record InboundEventContext(
         UUID messageId,
@@ -16,7 +16,7 @@ public record InboundEventContext(
         String eventType,
         SequencedMap<String, String> headers,
         Instant occurredAt,      // timestamp event-generation на producer
-        Instant receivedAt       // timestamp Kafka delivery
+        Instant receivedAt       // timestamp получения сообщения транспортом
 ) {
     /**
      * Удобный хелпер: получить заголовок по ключу.

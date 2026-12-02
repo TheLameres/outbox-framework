@@ -24,7 +24,7 @@ import java.util.concurrent.Semaphore;
  * вместе с бином — не пересоздаётся на каждый poll().
  */
 @Slf4j
-public class OutboxPoller {
+public class OutboxPoller implements AutoCloseable {
 
     private final OutboxStore store;
     private final OutboxPublisher publisher;
@@ -63,11 +63,16 @@ public class OutboxPoller {
     private List<PublishOutcome> publishConcurrently(List<OutboxMessage> batch) {
         var futures = batch.stream()
                 .map(msg -> executor.submit(() -> {
-                    semaphore.acquire();
                     try {
-                        return publisher.publish(msg);
-                    } finally {
-                        semaphore.release();
+                        semaphore.acquire();
+                        try {
+                            return publisher.publish(msg);
+                        } finally {
+                            semaphore.release();
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return new PublishOutcome.Retryable(msg.messageId(), "interrupted", e);
                     }
                 }))
                 .toList();
@@ -77,11 +82,20 @@ public class OutboxPoller {
             OutboxMessage msg = batch.get(i);
             try {
                 outcomes.add(futures.get(i).get());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.error("OutboxPoller: publish failed for messageId={}", msg.messageId(), e);
+                outcomes.add(new PublishOutcome.Retryable(msg.messageId(), "interrupted", e));
             } catch (Exception e) {
                 log.error("OutboxPoller: publish failed for messageId={}", msg.messageId(), e);
                 outcomes.add(new PublishOutcome.Retryable(msg.messageId(), e.getMessage(), e));
             }
         }
         return outcomes;
+    }
+
+    @Override
+    public void close() {
+        executor.close();
     }
 }

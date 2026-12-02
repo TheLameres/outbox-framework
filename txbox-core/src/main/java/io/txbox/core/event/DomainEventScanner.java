@@ -22,9 +22,9 @@ import java.util.Map;
  * <p>Сканер намеренно изолирован от {@code ApplicationContext} — его можно
  * протестировать в unit-тестах без поднятия Spring-контекста.
  *
- * <p>Правило именования ключа реестра совпадает с правилом в
- * {@code OutboxTemplate.resolveEventType()}: если {@code @DomainEvent.eventType()}
- * задан явно — используется он, иначе {@code getSimpleName()} класса.
+ * <p>Норма — явный уникальный {@code @DomainEvent.eventType()}; правило совпадает
+ * с {@code OutboxTemplate.resolveEventType()}. Для legacy-событий с пустым
+ * {@code eventType} поддерживается fallback на {@code getSimpleName()} класса.
  *
  * <p>При коллизии (два класса с одинаковым eventType) первый найденный
  * выигрывает и логируется предупреждение. Явный {@code eventType} в аннотации
@@ -103,25 +103,6 @@ public class DomainEventScanner {
         }
 
         log.debug("DomainEventScanner: found {} type(s) in packages {}", result.size(), basePackages);
-
-        // TODO: SchemaRegistry integration
-        // При регистрации каждого @DomainEvent-типа необходимо:
-        //   1. Сгенерировать JSON Schema из Class<?> через Jackson SchemaGenerator
-        //      или jsonschema-generator (victools), либо Avro Schema через Avro reflect API.
-        //   2. Зарегистрировать схему в SchemaRegistry под subject "{eventType}-value"
-        //      через SchemaRegistryClient (io.confluent:kafka-schema-registry-client
-        //      или Apicurio registry client).
-        //   3. При десериализации в InboxEventDispatcher получить schema ID из заголовка
-        //      Kafka-сообщения (magic byte + schema ID в первых 5 байтах, если producer
-        //      использует KafkaAvroSerializer / KafkaJsonSchemaSerializer).
-        //   4. Проверить совместимость входящей схемы с локальным классом перед маппингом.
-        //   5. Поддержать schema evolution:
-        //      - BACKWARD: consumer читает данные, записанные старым producer'ом.
-        //      - FORWARD: старый consumer читает данные нового producer'а.
-        //      - FULL: совместимость в обе стороны — рекомендуемый режим для production.
-        //   6. Рассмотреть переход с plain JSON на Avro/Protobuf:
-        //      - KafkaAvroDeserializer + SpecificRecord — строгая типизация, компактный формат.
-        //      - Protobuf — кросс-языковая совместимость, поддержка gRPC.
 
         return Collections.unmodifiableMap(result);
     }

@@ -6,7 +6,6 @@ import io.txbox.producer.api.OutboxPublisher;
 import io.txbox.producer.api.PublishOutcome;
 import io.txbox.rabbitmq.converter.OutboxMessageRabbitConverter;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.AmqpIOException;
@@ -34,7 +33,6 @@ import java.util.concurrent.TimeoutException;
  * <p>Метод не бросает исключений — все исходы инкапсулированы в
  * {@link PublishOutcome}.
  */
-@Slf4j
 @RequiredArgsConstructor
 public class RabbitMqOutboxPublisher implements OutboxPublisher {
 
@@ -61,19 +59,17 @@ public class RabbitMqOutboxPublisher implements OutboxPublisher {
 
     @Override
     public PublishOutcome publish(OutboxMessage message) {
-        var routingKey = destinationResolver.resolve(message);
-        var amqpMessage = OutboxMessageRabbitConverter.toAmqpMessage(message);
-        var correlationData = new CorrelationData(message.messageId().toString());
-        long startNs = System.nanoTime();
-
         try {
+            var routingKey = destinationResolver.resolve(message);
+            var amqpMessage = OutboxMessageRabbitConverter.toAmqpMessage(message);
+            var correlationData = new CorrelationData(message.messageId().toString());
+            long startNs = System.nanoTime();
+
             rabbitTemplate.convertAndSend(exchange, routingKey, amqpMessage, correlationData);
 
             var confirm = correlationData.getFuture()
                     .get(confirmTimeout.toMillis(), TimeUnit.MILLISECONDS);
-            // shortcut: deprecated Confirm API (isAck/getReason) marked for removal
-            // в spring-amqp 4.1.1, перейти на новый API при апгрейде spring-amqp
-            if (confirm.isAck()) {
+            if (confirm.ack()) {
                 // mandatory: return приходит ДО confirm — getReturned() уже заполнен.
                 // Сообщение вернулось = ни одна очередь не привязана к routing key;
                 // Retryable, а не Fatal: типовой сценарий — продюсер задеплоен раньше
@@ -88,7 +84,7 @@ public class RabbitMqOutboxPublisher implements OutboxPublisher {
                         Duration.ofNanos(System.nanoTime() - startNs));
             }
             return new PublishOutcome.Retryable(
-                    message.messageId(), "broker nack: " + confirm.getReason(), null);
+                    message.messageId(), "broker nack: " + confirm.reason(), null);
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -103,6 +99,10 @@ public class RabbitMqOutboxPublisher implements OutboxPublisher {
 
         } catch (AmqpException e) {
             return classifyAmqpError(message.messageId(), e);
+
+        } catch (RuntimeException e) {
+            return new PublishOutcome.Fatal(
+                    message.messageId(), "publish preparation failed: " + e.getMessage(), e);
         }
     }
 }

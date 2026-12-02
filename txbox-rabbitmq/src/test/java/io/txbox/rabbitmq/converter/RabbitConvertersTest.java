@@ -1,6 +1,7 @@
 package io.txbox.rabbitmq.converter;
 
 import io.txbox.core.header.TxBoxHeaders;
+import io.txbox.core.model.InboxMessage;
 import io.txbox.core.model.MessagePosition;
 import io.txbox.core.model.OutboxMessage;
 import org.junit.jupiter.api.Test;
@@ -49,14 +50,15 @@ class RabbitConvertersTest {
         var inbox = InboxMessageRabbitConverter
                 .toInboxMessage(OutboxMessageRabbitConverter.toAmqpMessage(outbox));
 
-        assertThat(inbox).isPresent();
-        assertThat(inbox.get().messageId()).isEqualTo(outbox.messageId());
-        assertThat(inbox.get().eventType()).isEqualTo("OrderCreated");
-        assertThat(inbox.get().source()).isEqualTo("Order");
-        assertThat(inbox.get().sourceId()).isEqualTo("order-1");
-        assertThat(inbox.get().payload()).isEqualTo(outbox.payload());
-        assertThat(inbox.get().timestamp()).isEqualTo(outbox.timestamp());
-        assertThat(inbox.get().position()).isInstanceOf(MessagePosition.RabbitMq.class);
+        assertThat(inbox).hasValueSatisfying(message -> {
+            assertThat(message.messageId()).isEqualTo(outbox.messageId());
+            assertThat(message.eventType()).isEqualTo("OrderCreated");
+            assertThat(message.source()).isEqualTo("Order");
+            assertThat(message.sourceId()).isEqualTo("order-1");
+            assertThat(message.payload()).isEqualTo(outbox.payload());
+            assertThat(message.timestamp()).isEqualTo(outbox.timestamp());
+            assertThat(message.position()).isInstanceOf(MessagePosition.RabbitMq.class);
+        });
     }
 
     @Test
@@ -65,7 +67,7 @@ class RabbitConvertersTest {
         var amqp = messageWith(id.toString(), null);
 
         assertThat(InboxMessageRabbitConverter.toInboxMessage(amqp))
-                .get().extracting(m -> m.messageId()).isEqualTo(id);
+                .hasValueSatisfying(message -> assertThat(message.messageId()).isEqualTo(id));
     }
 
     @Test
@@ -74,7 +76,7 @@ class RabbitConvertersTest {
         var amqp = messageWith(null, id.toString());
 
         assertThat(InboxMessageRabbitConverter.toInboxMessage(amqp))
-                .get().extracting(m -> m.messageId()).isEqualTo(id);
+                .hasValueSatisfying(message -> assertThat(message.messageId()).isEqualTo(id));
     }
 
     @Test
@@ -85,7 +87,8 @@ class RabbitConvertersTest {
         var second = InboxMessageRabbitConverter.toInboxMessage(amqp);
 
         assertThat(first).isPresent();
-        assertThat(first.get().messageId()).isEqualTo(second.get().messageId());
+        assertThat(first.map(InboxMessage::messageId))
+                .isEqualTo(second.map(InboxMessage::messageId));
     }
 
     @Test

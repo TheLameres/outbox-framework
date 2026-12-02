@@ -6,7 +6,6 @@ import io.txbox.kafka.converter.OutboxMessageKafkaConverter;
 import io.txbox.producer.api.OutboxPublisher;
 import io.txbox.producer.api.PublishOutcome;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.time.Duration;
@@ -24,7 +23,6 @@ import org.apache.kafka.common.errors.SerializationException;
  * Блокирующий get() на виртуальном потоке не занимает платформенный поток —
  * поэтому параллельная публикация батча безопасна.
  */
-@Slf4j
 @RequiredArgsConstructor
 public class KafkaOutboxPublisher implements OutboxPublisher {
 
@@ -46,12 +44,11 @@ public class KafkaOutboxPublisher implements OutboxPublisher {
 
     @Override
     public PublishOutcome publish(OutboxMessage message) {
-        var topic = destinationResolver.resolve(message);
-        long startNs = System.nanoTime();
-
-        var record = OutboxMessageKafkaConverter.toProducerRecord(message, topic);
-
         try {
+            var topic = destinationResolver.resolve(message);
+            long startNs = System.nanoTime();
+            var record = OutboxMessageKafkaConverter.toProducerRecord(message, topic);
+
             kafkaTemplate.send(record).get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
             return new PublishOutcome.Published(
                     message.messageId(), topic,
@@ -62,11 +59,17 @@ public class KafkaOutboxPublisher implements OutboxPublisher {
             return new PublishOutcome.Retryable(message.messageId(), "interrupted", e);
 
         } catch (ExecutionException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            var cause = e.getCause() != null ? e.getCause() : e;
             return classifyKafkaError(message.messageId(), cause);
 
         } catch (TimeoutException e) {
             return new PublishOutcome.Retryable(message.messageId(), "send timeout", e);
+
+        } catch (RetriableException e) {
+            return classifyKafkaError(message.messageId(), e);
+
+        } catch (RuntimeException e) {
+            return new PublishOutcome.Fatal(message.messageId(), "publish preparation failed: " + e.getMessage(), e);
         }
     }
 }

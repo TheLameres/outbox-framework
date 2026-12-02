@@ -105,10 +105,8 @@ class OrderTest {
     }
 
     @Test
-    void cannotReserveMoreThanAvailableInStatusGraph() {
+    void readyCannotTransitionBackToPreparing() {
         // READY -> PREPARING недопустим: назад по саге не ходим
-        var ready = newOrder().confirm().startPreparing().markReady();
-
         assertThat(OrderStatus.READY.canTransitionTo(OrderStatus.PREPARING)).isFalse();
     }
 }

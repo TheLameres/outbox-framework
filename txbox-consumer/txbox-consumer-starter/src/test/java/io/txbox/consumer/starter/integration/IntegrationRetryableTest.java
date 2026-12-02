@@ -39,20 +39,20 @@ import static org.awaitility.Awaitility.await;
  *
  * <h2>Какой баг ловится</h2>
  *
- * <p>{@code InboxKafkaListener.applyOutcome()} при исходе {@code Retryable}
- * только пишет в лог и возвращается — без {@code ack} и без исключения.
- * Spring Kafka перематывает партицию назад только в ответ на исключение
- * (это делает {@code DefaultErrorHandler}), поэтому повторной доставки
- * не происходит: handler вызывается один раз, запись остаётся в
- * {@code RECEIVED}, сообщение фактически теряется.
+ * <p>Regression-сценарий прежнего дефекта: {@code InboxKafkaListener.applyOutcome()}
+ * при исходе {@code Retryable} только писал в лог и возвращался — без {@code ack}
+ * и без исключения. Spring Kafka перематывает партицию назад только в ответ на
+ * исключение (это делает {@code DefaultErrorHandler}), поэтому повторной доставки
+ * не происходило и сообщение фактически терялось.
  *
- * <p>На коде с багом {@code retryableOutcome_isRedeliveredAndProcessed}
- * падает по таймауту — счётчик попыток остаётся равным 1.
+ * <p>Текущий {@code InboxKafkaListener} при Retryable бросает исключение. На коде
+ * с прежним багом {@code retryableOutcome_isRedeliveredAndProcessed} падает по
+ * таймауту — счётчик попыток остаётся равным 1.
  *
  * <h2>Запуск</h2>
  *
- * <p>Нужен Docker: поднимаются контейнеры {@code postgres:latest} и
- * {@code apache/kafka:latest}. Первый запуск занимает время на скачивание
+ * <p>Нужен Docker: поднимаются контейнеры {@code postgres:17.6} и
+ * {@code apache/kafka:3.9.1}. Первый запуск занимает время на скачивание
  * образов, сам тест идёт несколько секунд.
  *
  * <pre>{@code

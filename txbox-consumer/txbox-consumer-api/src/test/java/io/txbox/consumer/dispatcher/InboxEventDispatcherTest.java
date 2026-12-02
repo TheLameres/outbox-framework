@@ -8,6 +8,7 @@ import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.core.event.DomainEvent;
 import io.txbox.core.model.InboxMessage;
 import io.txbox.core.model.MessagePosition;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -197,19 +198,25 @@ class InboxEventDispatcherTest {
         @Bean @Lazy LateListener lateListener() { return new LateListener(); }
     }
 
+    AnnotationConfigApplicationContext context;
     InboxEventDispatcher dispatcher;
 
     @BeforeEach
     void setUp() {
         CALLS.clear();
-        var ctx = new AnnotationConfigApplicationContext(Cfg.class);
+        context = new AnnotationConfigApplicationContext(Cfg.class);
         InboxConfiguration cfg = new InboxConfiguration() {
             @Override public List<String> domainEventBasePackages() {
                 return List.of("io.txbox.consumer.dispatcher");
             }
         };
-        dispatcher = new InboxEventDispatcher(ctx, JsonMapper.builder().build(), cfg);
+        dispatcher = new InboxEventDispatcher(context, JsonMapper.builder().build(), cfg);
         dispatcher.afterSingletonsInstantiated();
+    }
+
+    @AfterEach
+    void tearDown() {
+        context.close();
     }
 
     private static InboxMessage msg(String source) {

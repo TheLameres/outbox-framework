@@ -9,14 +9,14 @@ import java.util.UUID;
 
 public sealed interface OrderEvents {
 
-    @DomainEvent
+    @DomainEvent(eventType = "OrderCreated")
     record OrderCreated(UUID id,
                         BigDecimal sum,
                         String productName,
                         Instant createdAt) implements OrderEvents {
     }
 
-    @DomainEvent
+    @DomainEvent(eventType = "OrderChangeStatus")
     record OrderChangeStatus(UUID id,
                              OrderStatus status,
                              Instant updatedAt) implements OrderEvents {}

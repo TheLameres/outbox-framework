@@ -1,6 +1,5 @@
 package io.coffeeshop.inventory.entity;
 
-import io.coffeeshop.core.domain.Ingredient;
 import io.coffeeshop.core.domain.Unit;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -31,15 +30,4 @@ public class IngredientEntity {
     @Column(name = "base_unit", nullable = false, length = 20)
     private Unit baseUnit;
 
-    public static IngredientEntity of(String code, String name, Unit baseUnit) {
-        var entity = new IngredientEntity();
-        entity.code = code;
-        entity.name = name;
-        entity.baseUnit = baseUnit;
-        return entity;
-    }
-
-    public Ingredient toDomain() {
-        return new Ingredient(code, name, baseUnit);
-    }
 }

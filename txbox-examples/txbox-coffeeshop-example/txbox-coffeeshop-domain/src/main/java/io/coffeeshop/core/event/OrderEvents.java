@@ -2,10 +2,8 @@ package io.coffeeshop.core.event;
 
 import io.coffeeshop.core.domain.IngredientRequirement;
 import io.coffeeshop.core.domain.Money;
-import io.coffeeshop.core.domain.Unit;
 import io.txbox.core.event.DomainEvent;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

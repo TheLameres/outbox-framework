@@ -62,8 +62,9 @@ public class InboxEventDispatcher implements SmartInitializingSingleton {
      * Не требует, чтобы event-классы были Spring-бинами.
      *
      * <p>Ключ совпадает с eventType, который producer кладёт в заголовок
-     * {@code txbox-event-type}: явное значение из {@code @DomainEvent.eventType()}
-     * либо {@code getSimpleName()} класса.
+     * {@code txbox-event-type}. Норма — явное значение {@code @DomainEvent.eventType()};
+     * для legacy-событий с пустым атрибутом поддерживается fallback на
+     * {@code getSimpleName()} класса.
      */
     private final Map<String, Class<?>> registeredTypes = new LinkedHashMap<>();
 

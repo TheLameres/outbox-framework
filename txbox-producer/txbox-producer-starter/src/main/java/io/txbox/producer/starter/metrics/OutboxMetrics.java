@@ -3,7 +3,6 @@ package io.txbox.producer.starter.metrics;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.txbox.producer.jpa.store.JpaOutboxStore;
-import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -17,11 +16,7 @@ import java.time.Instant;
  *   <li>{@code txbox.outbox.in_flight}     — число IN_FLIGHT (gauge)</li>
  *   <li>{@code txbox.outbox.failed}        — число FAILED (gauge)</li>
  * </ul>
- *
- * <p>Counter-метрики (publish outcome) регистрируются в OutboxPoller через
- * MeterRegistry.counter("txbox.publish.outcome", "result", "published|retried|fatal|skipped").
  */
-@Slf4j
 public class OutboxMetrics {
 
     public OutboxMetrics(JpaOutboxStore store, MeterRegistry registry) {

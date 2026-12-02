@@ -10,16 +10,15 @@ import java.lang.annotation.*;
  * создавало жёсткую связанность и затрудняло тестирование. Теперь любой класс
  * или record становится событием одной аннотацией без ограничений на иерархию.
  *
- * <p>{@code eventType} по умолчанию — простое имя класса ({@code getSimpleName()}).
- * Явное значение используется при рефакторинге без миграции схемы или при
- * коллизии имён между разными пакетами.
+ * <p>Задавайте явный уникальный {@code eventType}: он сохраняет стабильное
+ * wire-имя при переименовании класса и исключает коллизии между пакетами.
+ * Пустое значение поддерживается для legacy-событий и использует простое имя
+ * класса ({@code getSimpleName()}).
  *
  * <pre>{@code
- * // простой случай — eventType = "OrderCreated"
- * @DomainEvent
+ * @DomainEvent(eventType = "OrderCreated")
  * public record OrderCreated(UUID id, BigDecimal sum, Instant occurredAt) {}
  *
- * // явный eventType — для schema evolution без переименования класса
  * @DomainEvent(eventType = "order.created.v2")
  * public record OrderCreatedV2(UUID id, BigDecimal sum, String currency, Instant occurredAt) {}
  * }</pre>
@@ -30,8 +29,8 @@ import java.lang.annotation.*;
 public @interface DomainEvent {
 
     /**
-     * Имя типа события для заголовка {@code txbox-event-type}.
-     * Пустая строка означает «использовать {@code getClass().getSimpleName()}».
+     * Явное уникальное имя типа события для заголовка {@code txbox-event-type}.
+     * Пустая строка — legacy-fallback на {@code getClass().getSimpleName()}.
      */
     String eventType() default "";
 }

@@ -5,10 +5,12 @@ import java.util.UUID;
 /**
  * Исход обработки входящего события. Sealed-иерархия вместо boolean/исключений.
  *
- * <p>Success → commit offset, сохранить PROCESSED в inbox.
- * <p>Retryable → NACK offset, оставить RECEIVED для retry позже.
- * <p>Fatal → commit offset, отправить в DLQ, сохранить FAILED в inbox.
- * <p>Skipped → commit offset, сохранить SKIPPED в inbox (дубликат или фильтр).
+ * <p>Success → сохранить PROCESSED; Kafka подтверждает offset, RabbitMQ завершает обработку с ack.
+ * <p>Retryable → бросить исключение и откатить TX: Kafka повторяет offset без ack,
+ * RabbitMQ запускает retry-интерцептор (save в inbox тоже откатывается).
+ * <p>Fatal → сохранить FAILED; Kafka подтверждает offset для DLQ error handler,
+ * RabbitMQ коммитит TX и делает reject без requeue в DLQ.
+ * <p>Skipped → сохранить SKIPPED и подтвердить сообщение (дубликат или фильтр).
  */
 public sealed interface ProcessingOutcome permits
         ProcessingOutcome.Success,
@@ -19,15 +21,14 @@ public sealed interface ProcessingOutcome permits
     UUID messageId();
 
     /**
-     * Успешно обработано.
-     * → commit offset, PROCESSED в inbox
+     * Успешно обработано: PROCESSED в inbox и ack в Kafka/RabbitMQ.
      */
     record Success(UUID messageId) implements ProcessingOutcome {
     }
 
     /**
      * Временная ошибка (DB transient, timeout, вспомогательный сервис недоступен).
-     * → NACK, retry позже
+     * Listener бросает исключение для Kafka retry без ack или RabbitMQ retry с откатом TX.
      */
     record Retryable(UUID messageId, String reason, Throwable cause)
             implements ProcessingOutcome {
@@ -35,7 +36,7 @@ public sealed interface ProcessingOutcome permits
 
     /**
      * Постоянная ошибка (invalid payload, business logic violated).
-     * → commit offset, отправить в DLQ, FAILED в inbox (чтобы не потерять)
+     * FAILED сохраняется в inbox; Kafka подтверждает offset, RabbitMQ делает reject без requeue.
      */
     record Fatal(UUID messageId, String reason, Throwable cause)
             implements ProcessingOutcome {
@@ -43,7 +44,7 @@ public sealed interface ProcessingOutcome permits
 
     /**
      * Сообщение пропущено намеренно (дубликат через wasProcessed, фильтр).
-     * → commit offset, SKIPPED в inbox
+     * SKIPPED сохраняется в inbox, сообщение подтверждается.
      */
     record Skipped(UUID messageId, String reason)
             implements ProcessingOutcome {

@@ -15,13 +15,13 @@ import java.util.function.Function;
  *
  * <p>Принимает любой объект с аннотацией {@code @DomainEvent}: class, record,
  * sealed-иерархия — без наследования от интерфейса.
- * eventType берётся из {@code @DomainEvent.eventType()}, либо из
- * {@code getClass().getSimpleName()}, если атрибут не задан.
+ * Норма — явный уникальный {@code @DomainEvent.eventType()}. Для legacy-событий
+ * с пустым атрибутом поддерживается fallback на {@code getClass().getSimpleName()}.
  *
  * <p>Всегда вызывается внутри {@code @Transactional}-метода (TX#1).
  *
  * <pre>{@code
- * @DomainEvent
+ * @DomainEvent(eventType = "OrderCreated")
  * public record OrderCreated(UUID id, BigDecimal sum, Instant occurredAt) {}
  *
  * @Transactional
@@ -42,8 +42,8 @@ public class OutboxTemplate {
     private final ObjectMapper objectMapper;
 
     /**
-     * Публикует одно событие. Объект должен быть помечен {@code @DomainEvent}.
-     * eventType берётся из аннотации или getSimpleName().
+     * Публикует одно событие. Объект должен быть помечен {@code @DomainEvent}
+     * с явным eventType; для legacy-событий поддерживается fallback на getSimpleName().
      */
     public void publish(Object event, String aggregateType, String aggregateId) {
         store.save(toMessage(event, aggregateType, aggregateId));
@@ -75,8 +75,8 @@ public class OutboxTemplate {
     }
 
     /**
-     * Определяет eventType из аннотации {@code @DomainEvent}.
-     * Если атрибут eventType не задан (пустая строка) — берёт getSimpleName().
+     * Определяет явный eventType из аннотации {@code @DomainEvent}.
+     * Пустая строка — поддерживаемый legacy-fallback на getSimpleName().
      *
      * @throws IllegalArgumentException если класс не помечен {@code @DomainEvent}
      */

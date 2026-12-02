@@ -13,6 +13,7 @@ import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class RabbitMqOutboxPublisherTest {
 
@@ -93,6 +95,19 @@ class RabbitMqOutboxPublisherTest {
         assertThat(outcome).isInstanceOf(PublishOutcome.Retryable.class);
         assertThat(((PublishOutcome.Retryable) outcome).reason())
                 .contains("no queue bound for routing key domain.events");
+    }
+
+    @Test
+    void resolverFailure_returnsFatal() {
+        var destinationResolver = new DestinationResolver.Chain(List.of());
+        var message = message();
+        var failingPublisher = new RabbitMqOutboxPublisher(
+                rabbitTemplate, destinationResolver, "txbox.events", Duration.ofMillis(100));
+
+        var outcome = failingPublisher.publish(message);
+
+        assertThat(outcome).isInstanceOf(PublishOutcome.Fatal.class);
+        verifyNoInteractions(rabbitTemplate);
     }
 
     @Test

@@ -13,7 +13,7 @@ public class TestContainersConfiguration {
     @Bean
     @ServiceConnection
     public PostgreSQLContainer postgreSQLContainer() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:latest"))
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:17.6"))
                 .withUsername("admin")
                 .withPassword("admin")
                 .withDatabaseName("example");
@@ -22,6 +22,6 @@ public class TestContainersConfiguration {
     @Bean
     @ServiceConnection
     public KafkaContainer kafkaContainer() {
-        return new KafkaContainer(DockerImageName.parse("apache/kafka:latest"));
+        return new KafkaContainer(DockerImageName.parse("apache/kafka:3.9.1"));
     }
 }

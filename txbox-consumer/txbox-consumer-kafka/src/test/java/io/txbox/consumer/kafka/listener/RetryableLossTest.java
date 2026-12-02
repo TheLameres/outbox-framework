@@ -18,8 +18,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Тест, демонстрирующий баг: при исходе Retryable listener пишет в лог и выходит без ack,
- * но и без исключения. Это ошибка, потому что:
+ * Regression-тест прежнего дефекта: при исходе Retryable listener писал в лог и выходил
+ * без ack и без исключения. Это было ошибкой, потому что:
  *
  * 1. При AckMode.MANUAL пропущенный ack не означает повторную доставку. Смещения Kafka
  *    накопительные: подтверждение сообщения N+1 зафиксирует смещение N+2, и сообщение N
@@ -62,13 +62,9 @@ class RetryableLossTest {
         when(dispatcher.dispatch(any(), any(), anyBoolean()))
                 .thenReturn(new ProcessingOutcome.Retryable(messageId, "database down", null));
 
-        // ТЕКУЩЕЕ ПОВЕДЕНИЕ (баг):
-        // listener логирует "Event retryable: ..." и выходит без ack и без исключения.
-        // Если следующее сообщение будет Success, оно вызовет ack, зафиксирует offset N+1,
-        // и Kafka считает, что N тоже обработан. Но он остался в RECEIVED — потерян.
-
-        // ОЖИДАЕМОЕ ПОВЕДЕНИЕ: listener бросает исключение, чтобы Spring Kafka
-        // запустил DefaultErrorHandler и перемотал позицию назад.
+        // Прежний дефект: listener выходил без ack и без исключения, поэтому ack
+        // следующего Success фиксировал offset и необработанное сообщение терялось.
+        // Текущий listener бросает исключение: DefaultErrorHandler перематывает позицию.
         assertThatThrownBy(() -> listener.listen(record(0, 100), ack))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("database down");

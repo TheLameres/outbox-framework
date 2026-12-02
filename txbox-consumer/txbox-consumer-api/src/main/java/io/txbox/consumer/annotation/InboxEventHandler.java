@@ -11,8 +11,8 @@ import java.lang.annotation.*;
  * </ul>
  *
  * <p>Метод НЕ должен быть помечен {@code @Transactional}: транзакцию открывает
- * {@code InboxKafkaListener}, и handler исполняется внутри неё — обработка
- * идёт в одной TX, где также сохраняется статус в inbox-таблице.
+ * {@code InboxKafkaListener} или {@code InboxRabbitListener}, и handler исполняется
+ * внутри неё — обработка идёт в одной TX, где также сохраняется статус в inbox-таблице.
  * {@code @Transactional} на методе handler'а создал бы вторую транзакционную
  * границу и лишнюю проксификацию, нарушая семантику «обработка + inbox-отметка
  * в одной транзакции».
@@ -22,8 +22,9 @@ import java.lang.annotation.*;
  * Метод без {@code @Order} получает {@code Ordered.LOWEST_PRECEDENCE}
  * (выполняется последним).
  *
- * <p>Исключение → {@link io.txbox.consumer.outcome.ProcessingOutcome.Retryable}
- * (если не маркирована как {@code Fatal} через {@code fromThrowable}).
+ * <p>Исключения классифицируются в {@link io.txbox.consumer.outcome.ProcessingOutcome}
+ * через {@code ProcessingOutcomeClassifier}: transient-ошибки становятся Retryable,
+ * ошибки данных и бизнес-контракта — Fatal.
  *
  * <p>Допускает мета-использование: может применяться на других
  * {@code @interface}-декларациях для создания составных аннотаций.
@@ -41,12 +42,13 @@ public @interface InboxEventHandler {
 
     /**
      * Пропускать handler, если событие с тем же {@code messageId} уже завершено в inbox
-     * (PROCESSED / FAILED / SKIPPED) и пришло повторно под другим (partition, offset).
-     * Проверка выполняется через {@code InboxStore.wasProcessed(messageId)}.
+     * (PROCESSED / FAILED / SKIPPED) и пришло повторно. Проверка выполняется через
+     * {@code InboxStore.wasProcessed(messageId)}.
      *
-     * <p>Дубликат по тому же (partition, offset) отсекается раньше, на уровне listener,
-     * независимо от этого флага. {@code false} — handler выполнится и для дубликата
-     * (нужно, если побочный эффект сам идемпотентен или должен повторяться).
+     * <p>Kafka дополнительно отсекает дубликат по той же (partition, offset) на уровне
+     * listener; в RabbitMQ дедупликация выполняется только по messageId.
+     * {@code false} — handler выполнится и для дубликата (нужно, если побочный эффект
+     * сам идемпотентен или должен повторяться).
      */
     boolean idempotent() default true;
 }

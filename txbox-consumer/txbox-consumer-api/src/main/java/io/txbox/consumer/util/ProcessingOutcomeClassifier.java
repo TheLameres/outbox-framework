@@ -2,7 +2,7 @@ package io.txbox.consumer.util;
 
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.TransientDataAccessException;
 
 import java.util.UUID;
@@ -28,7 +28,7 @@ public final class ProcessingOutcomeClassifier {
 
         return switch (t) {
             // Spring Data/JPA transient — retry
-            case DeadlockLoserDataAccessException e ->
+            case CannotAcquireLockException e ->
                     new ProcessingOutcome.Retryable(messageId, "deadlock detected", e);
 
             // Timeout — retry

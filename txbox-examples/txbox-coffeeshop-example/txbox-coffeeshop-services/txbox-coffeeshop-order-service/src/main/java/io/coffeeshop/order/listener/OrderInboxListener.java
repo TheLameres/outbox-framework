@@ -1,6 +1,5 @@
 package io.coffeeshop.order.listener;
 
-import io.coffeeshop.core.event.BaristaEvents;
 import io.coffeeshop.core.event.InventoryEvents;
 import io.coffeeshop.order.service.OrderService;
 import io.txbox.consumer.annotation.InboxEventHandler;

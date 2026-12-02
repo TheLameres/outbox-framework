@@ -1,9 +1,7 @@
 package io.coffeeshop.order.entity;
 
 import io.coffeeshop.core.domain.IngredientRequirement;
-import io.coffeeshop.core.domain.MenuItem;
 import io.coffeeshop.core.domain.Money;
-import io.coffeeshop.core.domain.Unit;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -49,16 +47,6 @@ public class MenuItemEntity {
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "menu_item_id", nullable = false)
     private List<MenuItemIngredientEntity> ingredients = new ArrayList<>();
-
-    public MenuItem toDomain() {
-        return new MenuItem(
-                id,
-                code,
-                name,
-                description,
-                new Money(new BigDecimal(priceAmount.toPlainString()), priceCurrency),
-                id);
-    }
 
     /**
      * Состав на одну порцию — то, что уезжает в {@code order.placed}.

@@ -126,7 +126,7 @@ class InboxMigrationTest {
         @Bean
         @ServiceConnection
         PostgreSQLContainer postgreSQLContainer() {
-            return new PostgreSQLContainer(DockerImageName.parse("postgres:latest"))
+            return new PostgreSQLContainer(DockerImageName.parse("postgres:17.6"))
                     .withUsername("admin")
                     .withPassword("admin")
                     .withDatabaseName("migration");

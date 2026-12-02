@@ -19,7 +19,7 @@ public class RabbitTestContainersConfiguration {
     @Bean
     @ServiceConnection
     public PostgreSQLContainer postgreSQLContainer() {
-        return new PostgreSQLContainer(DockerImageName.parse("postgres:latest"))
+        return new PostgreSQLContainer(DockerImageName.parse("postgres:17.6"))
                 .withUsername("admin")
                 .withPassword("admin")
                 .withDatabaseName("example");
