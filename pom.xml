@@ -23,6 +23,7 @@
         <module>txbox-core</module>
         <module>txbox-jpa</module>
         <module>txbox-kafka</module>
+        <module>txbox-rabbitmq</module>
 
         <!-- Producer (Phase 2) -->
         <module>txbox-consumer</module>
@@ -50,6 +51,11 @@
                 <artifactId>txbox-kafka</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-rabbitmq</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
             <!-- Producer (Phase 2) -->
             <dependency>
                 <groupId>thelameres</groupId>
@@ -64,6 +70,16 @@
             <dependency>
                 <groupId>thelameres</groupId>
                 <artifactId>txbox-producer-kafka</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-producer-rabbitmq</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-producer-rabbitmq-starter</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
             <dependency>
@@ -85,6 +101,16 @@
             <dependency>
                 <groupId>thelameres</groupId>
                 <artifactId>txbox-consumer-kafka</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-consumer-rabbitmq</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-consumer-rabbitmq-starter</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
             <dependency>

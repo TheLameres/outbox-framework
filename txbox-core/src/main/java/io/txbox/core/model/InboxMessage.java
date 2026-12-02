@@ -8,8 +8,10 @@ import java.util.*;
  *
  * <p>{@code messageId} — берётся из заголовка {@code txbox-message-id} или
  * вычисляется детерминированно как UUID.nameUUIDFromBytes("partition:offset").
- * <p>{@code partition} + {@code offset} — ключи дедупликации; уникальный индекс
- * в БД строится по ним, а не только по messageId.
+ * <p>{@code position} — транспорт-нейтральная позиция: Kafka-координаты
+ * (partition + offset) — ключ позиционной дедупликации, уникальный индекс
+ * в БД строится по ним; у RabbitMQ-позиции координат нет, дедупликация
+ * только по messageId.
  */
 public record InboxMessage(
         UUID messageId,
@@ -20,13 +22,13 @@ public record InboxMessage(
         SequencedMap<String, String> headers,
         Instant timestamp,   // occurredAt из header
         Instant receivedAt,  // системное время получения
-        int partition,       // для дедупликации
-        long offset          // для дедупликации
+        MessagePosition position  // для дедупликации
 ) implements Message {
 
     public InboxMessage {
         Objects.requireNonNull(messageId, "messageId");
         Objects.requireNonNull(receivedAt, "receivedAt");
+        Objects.requireNonNull(position, "position");
         eventType = requireText(eventType, "eventType");
         payload = requireText(payload, "payload");
         headers = headers == null

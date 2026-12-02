@@ -1,7 +1,8 @@
 package io.txbox.kafka.converter;
 
 import io.txbox.core.model.InboxMessage;
-import io.txbox.kafka.header.TxBoxHeaders;
+import io.txbox.core.model.MessagePosition;
+import io.txbox.core.header.TxBoxHeaders;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Headers;
 
@@ -51,8 +52,7 @@ public final class InboxMessageKafkaConverter {
                 headers,
                 occurredAt,
                 Instant.now(),
-                record.partition(),
-                record.offset()
+                new MessagePosition.Kafka(record.partition(), record.offset())
         );
     }
 

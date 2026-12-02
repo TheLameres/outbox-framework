@@ -34,6 +34,7 @@
 | Java         | 25                                     |
 | Spring Boot  | 4.1.1                                  |
 | Spring Kafka | 4.1.1                                  |
+| Spring AMQP  | из BOM Spring Boot (RabbitMQ-транспорт) |
 | Jackson      | 3.x (`tools.jackson`)                  |
 | PostgreSQL   | 17 (`jsonb`, `FOR UPDATE SKIP LOCKED`) |
 | Liquibase    | схема outbox/inbox                     |
@@ -45,28 +46,36 @@
 
 ```
 outbox-framework (pom)
-├── txbox-core            — модель сообщений, @DomainEvent, DomainEventScanner, DestinationResolver
+├── txbox-core            — модель сообщений (включая MessagePosition), @DomainEvent, DomainEventScanner,
+│                           DestinationResolver, TxBoxHeaders (транспорт-нейтральные имена заголовков)
 ├── txbox-jpa             — общая JPA-база: AbstractMessageEntity, AbstractJpaMessageStore
-├── txbox-kafka           — TxBoxHeaders, конвертеры Message ↔ Kafka ProducerRecord
+├── txbox-kafka           — конвертеры Message ↔ Kafka ProducerRecord
+├── txbox-rabbitmq        — конвертеры Message ↔ AMQP Message
 │
 ├── txbox-producer (pom)  — ИСХОДЯЩАЯ сторона (outbox)
-│   ├── txbox-producer-api       — OutboxStore, OutboxPublisher, PublishOutcome
-│   ├── txbox-producer-jpa       — JpaOutboxStore, OutboxEventEntity
-│   ├── txbox-producer-kafka     — KafkaOutboxPublisher
-│   └── txbox-producer-starter   — автоконфигурация: OutboxTemplate, OutboxPoller, maintenance, health, metrics
+│   ├── txbox-producer-api               — OutboxStore, OutboxPublisher, PublishOutcome
+│   ├── txbox-producer-jpa               — JpaOutboxStore, OutboxEventEntity
+│   ├── txbox-producer-kafka             — KafkaOutboxPublisher
+│   ├── txbox-producer-starter           — автоконфигурация: OutboxTemplate, OutboxPoller, maintenance, health, metrics
+│   ├── txbox-producer-rabbitmq          — RabbitMqOutboxPublisher (publisher confirms)
+│   └── txbox-producer-rabbitmq-starter  — автоконфигурация RabbitMQ-продюсера (exchange, confirms)
 │
 ├── txbox-consumer (pom)  — ВХОДЯЩАЯ сторона (inbox)
-│   ├── txbox-consumer-api       — InboxStore, @InboxEventListener, @InboxEventHandler, ProcessingOutcome
-│   ├── txbox-consumer-jpa       — JpaInboxStore, InboxMessageEntity
-│   ├── txbox-consumer-kafka     — InboxKafkaListener, InboxEventDispatcher
-│   └── txbox-consumer-starter   — автоконфигурация inbox
+│   ├── txbox-consumer-api               — InboxStore, @InboxEventListener, @InboxEventHandler, ProcessingOutcome
+│   ├── txbox-consumer-jpa               — JpaInboxStore, InboxMessageEntity
+│   ├── txbox-consumer-kafka             — InboxKafkaListener, InboxEventDispatcher
+│   ├── txbox-consumer-starter           — автоконфигурация inbox (Kafka)
+│   ├── txbox-consumer-rabbitmq          — InboxRabbitListener
+│   └── txbox-consumer-rabbitmq-starter  — автоконфигурация RabbitMQ-консьюмера (топология, retry, DLQ)
 │
 └── txbox-examples (pom)
     ├── txbox-full-example       — продюсер и консьюмер в одном процессе (демо механизма)
     └── txbox-coffeeshop-example — распределённый пример: сага из трёх сервисов
 ```
 
-Сервис подключает ровно то, что нужно: `txbox-producer-starter`, `txbox-consumer-starter` или оба.
+Сервис подключает ровно то, что нужно: `txbox-producer-starter`, `txbox-consumer-starter` или оба
+(транспорт Kafka), либо `txbox-producer-rabbitmq-starter` / `txbox-consumer-rabbitmq-starter`
+(транспорт RabbitMQ). Транспорты альтернативны: микс в одном сервисе не поддерживается.
 
 ---
 
@@ -268,6 +277,46 @@ txbox:
       - com.example.events       # где сканировать @DomainEvent
 ```
 
+### Продюсер RabbitMQ (`txbox.producer.rabbitmq.*`)
+
+```yaml
+txbox:
+  producer:
+    rabbitmq:
+      exchange: txbox.events    # общий topic-exchange
+      routing-key: domain.events # = имя очереди консьюмера
+      confirm-timeout: 10s      # ожидание publisher confirm от брокера
+```
+
+Стартер включает publisher confirms (`ConfirmType.CORRELATED`), декларирует exchange
+и регистрирует `RabbitMqOutboxPublisher` вместо Kafka-публикатора. `OutboxPoller`
+не меняется: те же три транзакции, nack/таймаут → повтор, ошибки сериализации → `FAILED`.
+
+### Консьюмер RabbitMQ (`txbox.consumer.rabbitmq.*`)
+
+```yaml
+txbox:
+  consumer:
+    rabbitmq:
+      queue: domain.events      # имя очереди = routing key
+      exchange: txbox.events
+      dead-letter-exchange: txbox.dlx
+      retry:
+        max-attempts: 5
+        initial-interval: 1s
+        multiplier: 2.0
+        max-interval: 30s
+    domain-event-base-packages:
+      - com.example.events
+```
+
+Стартер декларирует топологию: основную очередь (с `x-dead-letter-exchange` и
+`x-single-active-consumer`), DLX `txbox.dlx` и DLQ `<очередь>.dlq`. `InboxRabbitListener`
+зеркалит семантику Kafka-пути в одной транзакции (дедуп по `messageId` → save →
+dispatch → applyOutcome): `Success`/`Skipped` → ack, `Fatal` → `FAILED` в inbox +
+reject без requeue → DLQ (без retry), `Retryable` → откат транзакции и повтор через
+retry-интерцептор, после исчерпания попыток — reject без requeue → DLQ.
+
 ---
 
 ## Жизненный цикл сообщения
@@ -293,15 +342,22 @@ inbox: RECEIVED ──handler ok──▶ PROCESSED
 
 - атомарность бизнес-данных и события (одна локальная транзакция);
 - at-least-once доставка от outbox до inbox;
-- дедупликация inbox по `(partition, offset)` и по `messageId`;
-- порядок событий одного агрегата (ключ партиции = `aggregateId`).
+- дедупликация inbox по `messageId`; в Kafka — дополнительно по `(partition, offset)`;
+- в Kafka — порядок событий одного агрегата (ключ партиции = `aggregateId`).
 
 **Ограничения (текущее состояние):**
 
-- транспорт только Kafka; RabbitMQ в проработке;
+- транспорты: Kafka и RabbitMQ (альтернативно, микс в одном сервисе не поддерживается);
 - хранилище только PostgreSQL (`jsonb`, `SKIP LOCKED`);
-- дедупликация inbox завязана на Kafka-координаты `partition/offset`;
-- DLQ для `Fatal`-исходов пока не настраивается автоматически в стартере.
+- в RabbitMQ нет гарантии порядка событий одного агрегата: очередь с
+  `x-single-active-consumer` даёт последовательную обработку одним консьюмером,
+  но партиционирования как в Kafka нет;
+- retry в RabbitMQ — в памяти консьюмера (без per-message TTL retry-очередей):
+  «отравленное» сообщение блокирует очередь до исчерпания попыток, затем уходит в DLQ;
+- `x-single-active-consumer` ограничивает пропускную способность одной очереди
+  одним активным консьюмером;
+- DLQ для `Fatal`-исходов автоматически настраивается только в RabbitMQ-стартере
+  (в Kafka — через error handler, из коробки не конфигурируется).
 
 ---
 
@@ -312,9 +368,13 @@ inbox: RECEIVED ──handler ok──▶ PROCESSED
   сканером по тем же `eventType`, что уезжают в Kafka.
 - **Интеграционные** (`txbox-consumer-starter`, `IntegrationRetryableTest`): реальные Kafka +
   PostgreSQL через Testcontainers, сквозной сценарий «временная ошибка → повтор → успех».
+- **Интеграционные RabbitMQ** (`txbox-consumer-rabbitmq-starter`, `RabbitMqIntegrationTest`):
+  реальные RabbitMQ + PostgreSQL, сквозной publish → consume, дедуп по `messageId`,
+  Retryable → DLQ после исчерпания попыток, Fatal → DLQ без повторов.
 
 ```bash
-mvn -pl txbox-consumer/txbox-consumer-starter -am test     # нужен Docker
+mvn -pl txbox-consumer/txbox-consumer-starter -am test            # Kafka, нужен Docker
+mvn -pl txbox-consumer/txbox-consumer-rabbitmq-starter -am test   # RabbitMQ, нужен Docker
 ```
 
 ---

@@ -8,6 +8,7 @@ import io.txbox.consumer.model.InboundEventContext;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.core.event.DomainEvent;
 import io.txbox.core.model.InboxMessage;
+import io.txbox.core.model.MessagePosition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -215,7 +216,8 @@ class InboxEventDispatcherTest {
 
     private static InboxMessage msg(String source) {
         return new InboxMessage(UUID.randomUUID(), source, "id-1", "Ping",
-                "{\"text\":\"hi\"}", new LinkedHashMap<>(), Instant.now(), Instant.now(), 0, 1L);
+                "{\"text\":\"hi\"}", new LinkedHashMap<>(), Instant.now(), Instant.now(),
+                new MessagePosition.Kafka(0, 1L));
     }
 
     private static InboundEventContext ctx(InboxMessage m) {
@@ -293,7 +295,7 @@ class InboxEventDispatcherTest {
     @Test
     void noHandlers_isSkipped() {
         var m = new InboxMessage(UUID.randomUUID(), "X", "1", "Unknown", "{}",
-                new LinkedHashMap<>(), Instant.now(), Instant.now(), 0, 1L);
+                new LinkedHashMap<>(), Instant.now(), Instant.now(), new MessagePosition.Kafka(0, 1L));
         assertThat(dispatcher.dispatch(m, ctx(m))).isInstanceOf(ProcessingOutcome.Skipped.class);
     }
 

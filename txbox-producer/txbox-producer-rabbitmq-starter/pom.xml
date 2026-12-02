@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>thelameres</groupId>
+        <artifactId>txbox-producer</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>txbox-producer-rabbitmq-starter</artifactId>
+    <name>TxBox :: Producer :: RabbitMQ :: Spring Boot Starter</name>
+    <description>Auto-configuration for RabbitMQ outbox producer: RabbitMqOutboxPublisher, exchange, publisher confirms</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-producer-rabbitmq</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-producer-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+
+</project>

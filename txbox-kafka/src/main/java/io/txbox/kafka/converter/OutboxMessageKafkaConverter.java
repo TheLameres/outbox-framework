@@ -1,7 +1,7 @@
 package io.txbox.kafka.converter;
 
 import io.txbox.core.model.OutboxMessage;
-import io.txbox.kafka.header.TxBoxHeaders;
+import io.txbox.core.header.TxBoxHeaders;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
 import java.nio.charset.StandardCharsets;

@@ -5,8 +5,9 @@ import io.txbox.consumer.model.InboundEventContext;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;
 import io.txbox.core.model.InboxMessage;
+import io.txbox.core.model.MessagePosition;
 import io.txbox.kafka.converter.InboxMessageKafkaConverter;
-import io.txbox.kafka.header.TxBoxHeaders;
+import io.txbox.core.header.TxBoxHeaders;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -69,13 +70,14 @@ public class InboxKafkaListener {
     public void listen(ConsumerRecord<String, String> record, Acknowledgment ack) {
         var partition = record.partition();
         var offset = record.offset();
+        var position = new MessagePosition.Kafka(partition, offset);
 
         try {
             // 1. Дедупликация
             // Пропускаем только ЗАВЕРШЁННЫЕ записи. Запись в RECEIVED (предыдущий исход был
             // Retryable, TX закоммитилась без ack) — это недоделанная обработка, а не дубликат:
             // её нужно выполнить заново, иначе сообщение будет потеряно.
-            var existing = store.findByKafkaPosition(partition, offset);
+            var existing = store.findByPosition(position);
             if (existing.isPresent() && store.wasProcessed(existing.get().messageId())) {
                 log.debug("Inbox duplicate skipped: partition={}, offset={}", partition, offset);
                 ack.acknowledge();
@@ -98,7 +100,7 @@ public class InboxKafkaListener {
                     messageId, source, sourceId, eventType,
                     record.value(), headers,
                     occurredAt, receivedAt,
-                    partition, offset);
+                    position);
 
             var context = new InboundEventContext(
                     messageId, source, sourceId, eventType, headers,

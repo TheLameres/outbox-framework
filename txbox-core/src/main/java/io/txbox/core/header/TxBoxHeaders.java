@@ -1,9 +1,9 @@
-package io.txbox.kafka.header;
+package io.txbox.core.header;
 
 /**
- * Константы имён Kafka-заголовков фреймворка txbox.
- * Используются и producer (OutboxMessageKafkaConverter),
- * и consumer (InboxMessageKafkaConverter) для единообразной передачи метаданных.
+ * Константы имён заголовков фреймворка txbox — транспорт-нейтральный
+ * wire-контракт. Используются producer- и consumer-конвертерами всех
+ * транспортов (Kafka, RabbitMQ) для единообразной передачи метаданных.
  */
 public final class TxBoxHeaders {
 

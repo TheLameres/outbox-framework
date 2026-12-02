@@ -4,7 +4,8 @@ import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;
 import io.txbox.core.model.InboxMessage;
-import io.txbox.kafka.header.TxBoxHeaders;
+import io.txbox.core.model.MessagePosition;
+import io.txbox.core.header.TxBoxHeaders;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ class InboxKafkaListenerTest {
 
     @BeforeEach
     void init() {
-        when(store.findByKafkaPosition(anyInt(), anyLong())).thenReturn(Optional.empty());
+        when(store.findByPosition(any())).thenReturn(Optional.empty());
     }
 
     private ConsumerRecord<String, String> record(int partition, long offset) {
@@ -45,7 +46,7 @@ class InboxKafkaListenerTest {
 
     private InboxMessage stored(int partition, long offset) {
         return new InboxMessage(id, "Order", "key-1", "Ping", "{}", new LinkedHashMap<>(),
-                Instant.now(), Instant.now(), partition, offset);
+                Instant.now(), Instant.now(), new MessagePosition.Kafka(partition, offset));
     }
 
     @Test
@@ -90,7 +91,7 @@ class InboxKafkaListenerTest {
     @Test
     void redeliveryOfSamePosition_afterRetryable_isReprocessed_notDropped() {
         // запись осталась в RECEIVED после Retryable -> wasProcessed == false
-        when(store.findByKafkaPosition(0, 1)).thenReturn(Optional.of(stored(0, 1)));
+        when(store.findByPosition(new MessagePosition.Kafka(0, 1))).thenReturn(Optional.of(stored(0, 1)));
         when(store.wasProcessed(id)).thenReturn(false);
         when(dispatcher.dispatch(any(), any(), eq(false)))
                 .thenReturn(new ProcessingOutcome.Success(id));
@@ -104,7 +105,7 @@ class InboxKafkaListenerTest {
 
     @Test
     void redeliveryOfSamePosition_afterCompletion_isAckedWithoutDispatch() {
-        when(store.findByKafkaPosition(0, 1)).thenReturn(Optional.of(stored(0, 1)));
+        when(store.findByPosition(new MessagePosition.Kafka(0, 1))).thenReturn(Optional.of(stored(0, 1)));
         when(store.wasProcessed(id)).thenReturn(true);
 
         listener.listen(record(0, 1), ack);

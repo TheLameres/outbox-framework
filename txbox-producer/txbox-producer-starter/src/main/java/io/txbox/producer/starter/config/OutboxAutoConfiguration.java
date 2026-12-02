@@ -91,7 +91,7 @@ public class OutboxAutoConfiguration {
     static class KafkaConfiguration {
 
         @Bean
-        @ConditionalOnMissingBean
+        @ConditionalOnMissingBean(DestinationResolver.class)
         DestinationResolver outboxDestinationResolver(OutboxProperties properties) {
             var kafka = properties.kafka();
             return switch (kafka.routing()) {
@@ -103,7 +103,7 @@ public class OutboxAutoConfiguration {
         }
 
         @Bean
-        @ConditionalOnMissingBean
+        @ConditionalOnMissingBean(OutboxPublisher.class)
         KafkaOutboxPublisher kafkaOutboxPublisher(KafkaTemplate<String, String> kafkaTemplate,
                                                   DestinationResolver resolver,
                                                   OutboxProperties properties) {

@@ -19,6 +19,8 @@
         <module>txbox-consumer-api</module>
         <module>txbox-consumer-jpa</module>
         <module>txbox-consumer-kafka</module>
+        <module>txbox-consumer-rabbitmq</module>
+        <module>txbox-consumer-rabbitmq-starter</module>
         <module>txbox-consumer-starter</module>
     </modules>
 

@@ -1,6 +1,7 @@
 package io.txbox.consumer.jpa.entity;
 
 import io.txbox.core.model.InboxMessage;
+import io.txbox.core.model.MessagePosition;
 import io.txbox.core.model.MessageStatus;
 import io.txbox.jpa.entity.AbstractMessageEntity;
 import jakarta.persistence.Column;
@@ -57,21 +58,30 @@ public class InboxMessageEntity extends AbstractMessageEntity {
     private Instant receivedAt;
 
     /**
-     * Kafka partition — часть составного ключа дедупликации.
+     * Kafka partition — часть составного ключа дедупликации; nullable,
+     * т.к. у RabbitMQ-сообщений координат нет.
      * Колонка названа partition_idx чтобы не конфликтовать
      * с зарезервированным словом PARTITION в некоторых диалектах SQL.
      */
-    @Column(name = "partition_idx", nullable = false, updatable = false)
+    @Column(name = "partition_idx", updatable = false)
     @ToString.Include
-    private int partition;
+    private Integer partition;
 
     /**
-     * Kafka offset — часть составного ключа дедупликации.
-     * Colname offset_val — аналогично, OFFSET зарезервировано в SQL.
+     * Kafka offset — часть составного ключа дедупликации; nullable по той же
+     * причине. Colname offset_val — аналогично, OFFSET зарезервировано в SQL.
      */
-    @Column(name = "offset_val", nullable = false, updatable = false)
+    @Column(name = "offset_val", updatable = false)
     @ToString.Include
-    private long offset;
+    private Long offset;
+
+    /**
+     * Транспорт сообщения (KAFKA / RABBITMQ). Для существующих строк
+     * миграция проставляет 'KAFKA' дефолтом.
+     */
+    @Column(name = "transport", nullable = false, length = 20, updatable = false)
+    @ToString.Include
+    private String transport;
 
     // ── маппинг ───────────────────────────────────────────────────────────────
 
@@ -84,16 +94,25 @@ public class InboxMessageEntity extends AbstractMessageEntity {
         e.payload = m.payload();
         e.headers = new LinkedHashMap<>(m.headers());
         e.receivedAt = m.receivedAt();
-        e.partition = m.partition();
-        e.offset = m.offset();
+        switch (m.position()) {
+            case MessagePosition.Kafka(var partition, var offset) -> {
+                e.partition = partition;
+                e.offset = offset;
+                e.transport = "KAFKA";
+            }
+            case MessagePosition.RabbitMq ignored -> e.transport = "RABBITMQ";
+        }
         e.status = MessageStatus.RECEIVED;
         return e;
     }
 
     public InboxMessage toMessage() {
         var hdrs = new LinkedHashMap<>(headers);
+        MessagePosition position = partition != null && offset != null
+                ? new MessagePosition.Kafka(partition, offset)
+                : new MessagePosition.RabbitMq();
         return new InboxMessage(
                 messageId, source, sourceId, eventType, payload, hdrs,
-                /* timestamp = */ receivedAt, receivedAt, partition, offset);
+                /* timestamp = */ receivedAt, receivedAt, position);
     }
 }

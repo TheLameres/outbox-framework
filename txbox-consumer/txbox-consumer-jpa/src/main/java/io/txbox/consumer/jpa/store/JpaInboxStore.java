@@ -4,6 +4,7 @@ import io.txbox.consumer.jpa.entity.InboxMessageEntity;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.consumer.store.InboxStore;
 import io.txbox.core.model.InboxMessage;
+import io.txbox.core.model.MessagePosition;
 import io.txbox.core.model.MessageStatus;
 import io.txbox.core.store.MessageStats;
 import io.txbox.jpa.store.AbstractJpaMessageStore;
@@ -21,7 +22,9 @@ import java.util.UUID;
  * Все методы вызываются В РАМКАХ ОДНОЙ транзакции обработки события —
  * это гарантирует atomicity: либо событие обработано И сохранено, либо оба откатываются.
  *
- * <p>Идемпотентность: save() проверяет (partition, offset) перед вставкой.
+ * <p>Идемпотентность: save() проверяет (partition, offset) перед вставкой —
+ * только для позиций с координатами; позиция без координат (RabbitMQ)
+ * дедуплицируется только по messageId.
  * Уникальный индекс БД — вторая линия защиты от дублей при race condition.
  */
 @Slf4j
@@ -38,19 +41,19 @@ public class JpaInboxStore
     @Override
     @Transactional
     public void save(InboxMessage message) {
-        boolean exists = repository
-                .findByPartitionAndOffset(message.partition(), message.offset())
-                .isPresent();
-        if (exists) {
-            log.debug("Inbox duplicate skipped: partition={}, offset={}",
-                    message.partition(), message.offset());
-            return;
+        if (message.position() instanceof MessagePosition.Kafka(var partition, var offset)) {
+            boolean exists = repository.findByPartitionAndOffset(partition, offset).isPresent();
+            if (exists) {
+                log.debug("Inbox duplicate skipped: partition={}, offset={}", partition, offset);
+                return;
+            }
         }
-        // Тот же messageId под другим (partition, offset): запись уже есть, PRIMARY KEY(message_id)
-        // не даст вставить вторую. Не пишем — иначе DataIntegrityViolationException → вечный retry.
+        // Тот же messageId под другой позицией (или без координат): запись уже есть,
+        // PRIMARY KEY(message_id) не даст вставить вторую. Не пишем — иначе
+        // DataIntegrityViolationException → вечный retry.
         if (repository.existsById(message.messageId())) {
-            log.debug("Inbox duplicate messageId skipped: messageId={}, partition={}, offset={}",
-                    message.messageId(), message.partition(), message.offset());
+            log.debug("Inbox duplicate messageId skipped: messageId={}, position={}",
+                    message.messageId(), message.position());
             return;
         }
         repository.save(InboxMessageEntity.from(message));
@@ -96,9 +99,14 @@ public class JpaInboxStore
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<InboxMessage> findByKafkaPosition(int partition, long offset) {
-        return repository.findByPartitionAndOffset(partition, offset)
-                .map(InboxMessageEntity::toMessage);
+    public Optional<InboxMessage> findByPosition(MessagePosition position) {
+        return switch (position) {
+            case MessagePosition.Kafka(var partition, var offset) ->
+                    repository.findByPartitionAndOffset(partition, offset)
+                            .map(InboxMessageEntity::toMessage);
+            // Позиционной дедупликации без координат нет — только по messageId
+            case MessagePosition.RabbitMq ignored -> Optional.empty();
+        };
     }
 
     // ── Maintenance ───────────────────────────────────────────────────────────

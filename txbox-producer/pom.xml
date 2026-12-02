@@ -19,6 +19,8 @@
         <module>txbox-producer-api</module>
         <module>txbox-producer-jpa</module>
         <module>txbox-producer-kafka</module>
+        <module>txbox-producer-rabbitmq</module>
+        <module>txbox-producer-rabbitmq-starter</module>
         <module>txbox-producer-starter</module>
     </modules>
 

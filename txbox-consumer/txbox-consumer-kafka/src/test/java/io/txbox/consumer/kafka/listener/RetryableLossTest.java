@@ -3,7 +3,7 @@ package io.txbox.consumer.kafka.listener;
 import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;
-import io.txbox.kafka.header.TxBoxHeaders;
+import io.txbox.core.header.TxBoxHeaders;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class RetryableLossTest {
 
     @BeforeEach
     void init() {
-        when(store.findByKafkaPosition(anyInt(), anyLong())).thenReturn(Optional.empty());
+        when(store.findByPosition(any())).thenReturn(Optional.empty());
         when(store.wasProcessed(any())).thenReturn(false);
     }
 

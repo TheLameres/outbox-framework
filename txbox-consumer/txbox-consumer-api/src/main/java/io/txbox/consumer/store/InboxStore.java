@@ -1,6 +1,7 @@
 package io.txbox.consumer.store;
 
 import io.txbox.core.model.InboxMessage;
+import io.txbox.core.model.MessagePosition;
 import io.txbox.core.store.MessageStore;
 
 import java.util.Optional;
@@ -42,8 +43,12 @@ public interface InboxStore extends MessageStore<InboxMessage> {
     void markSkipped(UUID messageId, String reason);
 
     /**
-     * Найти сообщение по (partition, offset) — для дедупликации.
+     * Найти сообщение по позиции — для дедупликации.
      * Вызывается до save(), чтобы проверить, не видели ли это раньше.
+     *
+     * <p>Для Kafka-позиции ищет по (partition, offset); для позиции без
+     * координат (RabbitMQ) позиционной дедупликации нет — всегда
+     * {@link Optional#empty()}, дедупликация идёт по messageId.
      */
-    Optional<InboxMessage> findByKafkaPosition(int partition, long offset);
+    Optional<InboxMessage> findByPosition(MessagePosition position);
 }
