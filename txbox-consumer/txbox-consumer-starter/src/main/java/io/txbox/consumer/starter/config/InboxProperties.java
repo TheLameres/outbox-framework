@@ -1,6 +1,6 @@
 package io.txbox.consumer.starter.config;
 
-import io.txbox.consumer.kafka.configuration.InboxKafkaConfiguration;
+import io.txbox.consumer.kafka.configuration.KafkaConsumerConfiguration;
 import io.txbox.consumer.kafka.configuration.KafkaInboxConfiguration;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -64,7 +64,7 @@ public record InboxProperties(
             @Positive(message = "Poll timeout must be > 0")
             @DefaultValue("3000")
             long pollTimeoutMs
-    ) implements InboxKafkaConfiguration {
+    ) implements KafkaConsumerConfiguration {
     }
 
     public record InboxJpaProperties(
