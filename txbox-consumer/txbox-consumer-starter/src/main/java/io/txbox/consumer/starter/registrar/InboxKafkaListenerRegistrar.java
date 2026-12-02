@@ -1,6 +1,6 @@
 package io.txbox.consumer.starter.registrar;
 
-import io.txbox.consumer.kafka.configuration.InboxConfiguration;
+import io.txbox.consumer.kafka.configuration.KafkaInboxConfiguration;
 import io.txbox.consumer.kafka.listener.InboxKafkaListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -17,14 +17,14 @@ public class InboxKafkaListenerRegistrar implements ApplicationListener<Applicat
 
     private final KafkaListenerEndpointRegistry registry;
     private final KafkaListenerContainerFactory<?> inboxListenerContainerFactory;
-    private final InboxConfiguration inboxConfiguration;
+    private final KafkaInboxConfiguration inboxConfiguration;
     private final InboxKafkaListener handler;
     private final DefaultMessageHandlerMethodFactory messageHandlerMethodFactory;
 
     public InboxKafkaListenerRegistrar(
             KafkaListenerEndpointRegistry registry,
             KafkaListenerContainerFactory<?> inboxListenerContainerFactory,
-            InboxConfiguration inboxConfiguration,
+            KafkaInboxConfiguration inboxConfiguration,
             InboxKafkaListener handler,
             DefaultMessageHandlerMethodFactory messageHandlerMethodFactory) {
         this.registry = registry;

@@ -12,12 +12,12 @@
 
     <artifactId>txbox-consumer-rabbitmq</artifactId>
     <name>TxBox :: Consumer :: RabbitMQ</name>
-    <description>RabbitMQ listener for inbox: InboxRabbitListener (dispatcher reused from txbox-consumer-kafka)</description>
+    <description>RabbitMQ listener for inbox: InboxRabbitListener (dispatcher from txbox-consumer-api)</description>
 
     <dependencies>
         <dependency>
             <groupId>thelameres</groupId>
-            <artifactId>txbox-consumer-kafka</artifactId>
+            <artifactId>txbox-consumer-api</artifactId>
         </dependency>
         <dependency>
             <groupId>thelameres</groupId>

@@ -12,7 +12,7 @@
 
     <artifactId>txbox-consumer-kafka</artifactId>
     <name>TxBox :: Consumer :: Kafka</name>
-    <description>Kafka listener and dispatcher for inbox: InboxKafkaListener, InboxEventDispatcher</description>
+    <description>Kafka listener for inbox: InboxKafkaListener, Kafka-специфичная конфигурация</description>
 
     <dependencies>
         <dependency>

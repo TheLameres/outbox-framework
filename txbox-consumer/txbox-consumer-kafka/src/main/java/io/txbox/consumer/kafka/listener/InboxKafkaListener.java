@@ -1,6 +1,6 @@
 package io.txbox.consumer.kafka.listener;
 
-import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
+import io.txbox.consumer.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.model.InboundEventContext;
 import io.txbox.consumer.outcome.ProcessingOutcome;
 import io.txbox.consumer.store.InboxStore;

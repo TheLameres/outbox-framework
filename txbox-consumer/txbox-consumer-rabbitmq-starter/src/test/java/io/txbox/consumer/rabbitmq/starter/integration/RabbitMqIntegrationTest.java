@@ -45,17 +45,11 @@ import static org.awaitility.Awaitility.await;
         classes = RabbitMqIntegrationTest.TestApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
-                // Схемы outbox + inbox из Liquibase-changelog'ов стартеров,
-                // а не сгенерированная Hibernate DDL.
+                // Схемы outbox + inbox из Liquibase-changelog'ов (outbox — из стартера,
+                // inbox — из txbox-consumer-jpa), а не сгенерированная Hibernate DDL.
                 "spring.liquibase.change-log=classpath:/db/changelog/rabbitmq-it-changelog.xml",
                 "spring.jpa.hibernate.ddl-auto=validate",
                 "spring.jpa.open-in-view=false",
-
-                // Kafka-автоконфигурация consumer-стартерa не нужна: changelog
-                // берём из его jar, а listener — только RabbitMQ.
-                "spring.autoconfigure.exclude="
-                        + "io.txbox.consumer.starter.config.InboxAutoConfiguration,"
-                        + "io.txbox.consumer.starter.config.InboxEntityAutoConfiguration",
 
                 "txbox.consumer.rabbitmq.queue=" + RabbitMqIntegrationTest.QUEUE,
                 "txbox.consumer.rabbitmq.retry.max-attempts=3",

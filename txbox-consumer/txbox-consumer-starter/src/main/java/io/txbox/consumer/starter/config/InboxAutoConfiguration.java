@@ -2,10 +2,10 @@ package io.txbox.consumer.starter.config;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.txbox.consumer.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.consumer.jpa.store.JpaInboxStore;
-import io.txbox.consumer.kafka.configuration.InboxConfiguration;
-import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
+import io.txbox.consumer.kafka.configuration.KafkaInboxConfiguration;
 import io.txbox.consumer.kafka.listener.InboxKafkaListener;
 import io.txbox.consumer.starter.health.InboxHealthIndicator;
 import io.txbox.consumer.starter.metrics.InboxMetrics;
@@ -95,7 +95,7 @@ public class InboxAutoConfiguration {
     public InboxKafkaListenerRegistrar inboxKafkaListenerRegistrar(
             KafkaListenerEndpointRegistry registry,
             KafkaListenerContainerFactory<?> inboxListenerContainerFactory,
-            InboxConfiguration inboxConfiguration,
+            KafkaInboxConfiguration inboxConfiguration,
             InboxKafkaListener handler,
             DefaultMessageHandlerMethodFactory messageHandlerMethodFactory
     ) {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!--
+        Транспорт-нейтральная позиция inbox (change add-rabbitmq-transport, design D2).
+        Без потери данных: существующие Kafka-строки получают transport='KAFKA' дефолтом,
+        координаты не переписываются. Unique-ограничение uk_txbox_inbox_kafka_position
+        НЕ трогаем: в PostgreSQL NULL-ы в unique-индексе различны, поэтому RabbitMQ-строки
+        (NULL, NULL) не конфликтуют, а защита Kafka-строк сохраняется в полном объёме.
+    -->
+    <changeSet id="consumer-002-transport-neutral-position" author="txbox">
+
+        <addColumn tableName="txbox_inbox_events">
+            <column name="transport" type="varchar(20)" defaultValue="KAFKA">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropNotNullConstraint tableName="txbox_inbox_events"
+                               columnName="partition_idx"
+                               columnDataType="integer"/>
+        <dropNotNullConstraint tableName="txbox_inbox_events"
+                               columnName="offset_val"
+                               columnDataType="bigint"/>
+
+        <!--
+            Откат пройдёт только если RabbitMQ-строк ещё нет: SET NOT NULL падает
+            на строках с NULL-координатами (см. Migration Plan в design.md —
+            предварительно удалить/архивировать строки transport='RABBITMQ').
+        -->
+        <rollback>
+            <addNotNullConstraint tableName="txbox_inbox_events"
+                                  columnName="partition_idx"
+                                  columnDataType="integer"/>
+            <addNotNullConstraint tableName="txbox_inbox_events"
+                                  columnName="offset_val"
+                                  columnDataType="bigint"/>
+            <dropColumn tableName="txbox_inbox_events" columnName="transport"/>
+        </rollback>
+
+    </changeSet>
+
+</databaseChangeLog>

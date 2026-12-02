@@ -61,9 +61,10 @@ outbox-framework (pom)
 │   └── txbox-producer-rabbitmq-starter  — автоконфигурация RabbitMQ-продюсера (exchange, confirms)
 │
 ├── txbox-consumer (pom)  — ВХОДЯЩАЯ сторона (inbox)
-│   ├── txbox-consumer-api               — InboxStore, @InboxEventListener, @InboxEventHandler, ProcessingOutcome
-│   ├── txbox-consumer-jpa               — JpaInboxStore, InboxMessageEntity
-│   ├── txbox-consumer-kafka             — InboxKafkaListener, InboxEventDispatcher
+│   ├── txbox-consumer-api               — InboxStore, @InboxEventListener, @InboxEventHandler, ProcessingOutcome,
+│   │                                      InboxEventDispatcher, ProcessingOutcomeClassifier, InboxConfiguration
+│   ├── txbox-consumer-jpa               — JpaInboxStore, InboxMessageEntity, Liquibase-changelog inbox
+│   ├── txbox-consumer-kafka             — InboxKafkaListener, KafkaInboxConfiguration
 │   ├── txbox-consumer-starter           — автоконфигурация inbox (Kafka)
 │   ├── txbox-consumer-rabbitmq          — InboxRabbitListener
 │   └── txbox-consumer-rabbitmq-starter  — автоконфигурация RabbitMQ-консьюмера (топология, retry, DLQ)
@@ -363,7 +364,7 @@ inbox: RECEIVED ──handler ok──▶ PROCESSED
 
 ## Тесты
 
-- **Юнит** (`txbox-consumer-kafka`): диспетчеризация, классификация исходов, поведение listener'а.
+- **Юнит** (`txbox-consumer-api`): диспетчеризация, классификация исходов; (`txbox-consumer-kafka`) — поведение listener'а.
 - **Контрактные** (`txbox-coffeeshop-domain`): события переживают JSON-раундтрип и находятся
   сканером по тем же `eventType`, что уезжают в Kafka.
 - **Интеграционные** (`txbox-consumer-starter`, `IntegrationRetryableTest`): реальные Kafka +

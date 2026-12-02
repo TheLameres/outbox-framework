@@ -6,7 +6,7 @@ import java.util.UUID;
  * Нарушение жизненного цикла заказа.
  *
  * <p>Наследуется от {@link IllegalStateException} осознанно: классификатор
- * {@code ProcessingOutcomeClassifier} в txbox-consumer-kafka трактует
+ * {@code ProcessingOutcomeClassifier} в txbox-consumer-api трактует
  * {@code IllegalStateException} как {@code Fatal}. Нарушение бизнес-правила —
  * постоянная ошибка, повторять её бессмысленно, сообщение должно уйти в DLQ,
  * а не крутиться в бесконечном retry.

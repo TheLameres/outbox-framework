@@ -21,7 +21,9 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
   JPA-абстракции, Kafka- и RabbitMQ-конвертеры)
 - `txbox-producer/*` — исходящая сторона (outbox): `*-api`, `*-jpa`, `*-kafka`, `*-starter`,
   `*-rabbitmq`, `*-rabbitmq-starter`
-- `txbox-consumer/*` — входящая сторона (inbox): `*-api`, `*-jpa`, `*-kafka`, `*-starter`,
+- `txbox-consumer/*` — входящая сторона (inbox): `*-api` (контракты, `InboxEventDispatcher`,
+  `ProcessingOutcomeClassifier`, `InboxConfiguration`), `*-jpa` (+ Liquibase-changelog inbox),
+  `*-kafka` (только `InboxKafkaListener` + Kafka-конфигурация), `*-starter`,
   `*-rabbitmq`, `*-rabbitmq-starter`
 - `txbox-examples/*` — демо: `txbox-full-example` (один процесс), `txbox-coffeeshop-example` (сага из трёх сервисов)
 

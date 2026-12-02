@@ -1,7 +1,7 @@
 package io.txbox.consumer.starter.config;
 
-import io.txbox.consumer.kafka.configuration.InboxConfiguration;
 import io.txbox.consumer.kafka.configuration.InboxKafkaConfiguration;
+import io.txbox.consumer.kafka.configuration.KafkaInboxConfiguration;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
@@ -40,7 +40,7 @@ public record InboxProperties(
         @Valid @DefaultValue InboxProperties.InboxKafkaProperties kafka,
         @Valid @DefaultValue InboxProperties.InboxJpaProperties jpa,
         @DefaultValue List<String> domainEventBasePackages
-) implements InboxConfiguration {
+) implements KafkaInboxConfiguration {
 
     public InboxProperties {
         if (domainEventBasePackages == null) {

@@ -1,10 +1,9 @@
 package io.txbox.consumer.rabbitmq.starter.config;
 
+import io.txbox.consumer.configuration.InboxConfiguration;
+import io.txbox.consumer.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.consumer.jpa.store.JpaInboxStore;
-import io.txbox.consumer.kafka.configuration.InboxConfiguration;
-import io.txbox.consumer.kafka.configuration.InboxKafkaConfiguration;
-import io.txbox.consumer.kafka.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.rabbitmq.listener.InboxRabbitListener;
 import io.txbox.consumer.rabbitmq.starter.registrar.InboxRabbitListenerRegistrar;
 import io.txbox.consumer.store.InboxStore;
@@ -169,17 +168,10 @@ public class RabbitMqInboxAutoConfiguration {
 
     /**
      * Адаптер под контракт диспетчера: из {@link InboxConfiguration} он использует
-     * только {@code domainEventBasePackages()}, Kafka-секция RabbitMQ-консьюмеру
-     * не нужна.
+     * только {@code domainEventBasePackages()}.
      */
     private static InboxConfiguration inboxConfiguration(RabbitMqInboxProperties properties) {
         return new InboxConfiguration() {
-            @Override
-            public InboxKafkaConfiguration kafka() {
-                throw new UnsupportedOperationException(
-                        "Kafka is not configured for the RabbitMQ consumer");
-            }
-
             @Override
             public List<String> domainEventBasePackages() {
                 return properties.domainEventBasePackages();
