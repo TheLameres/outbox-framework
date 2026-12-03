@@ -1,13 +1,10 @@
 package io.txbox.consumer.rabbitmq.starter.config;
 
-import io.txbox.consumer.configuration.InboxConfiguration;
 import io.txbox.consumer.dispatcher.InboxEventDispatcher;
-import io.txbox.consumer.jpa.repository.InboxJpaRepository;
-import io.txbox.consumer.jpa.store.JpaInboxStore;
 import io.txbox.consumer.rabbitmq.listener.InboxRabbitListener;
 import io.txbox.consumer.rabbitmq.starter.registrar.InboxRabbitListenerRegistrar;
+import io.txbox.consumer.starter.config.InboxAutoConfiguration;
 import io.txbox.consumer.store.InboxStore;
-import io.txbox.jpa.SharedJpaAutoConfiguration;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
@@ -23,43 +20,22 @@ import org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
-import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.messaging.handler.annotation.support.DefaultMessageHandlerMethodFactory;
-import tools.jackson.databind.ObjectMapper;
-
-import java.util.List;
 
 /**
  * Spring Boot auto-configuration для RabbitMQ consumer-side (inbox).
  *
- * <p>Регистрирует JPA store, диспетчер, {@link InboxRabbitListener} с контейнером
+ * <p>Использует общие store и dispatcher из core starter и регистрирует
+ * {@link InboxRabbitListener} с контейнером
  * (retry-интерцептор, reject без requeue) и топологию: очередь (имя = routing key)
  * с DLX и single-active-consumer, DLX {@code txbox.dlx}, DLQ {@code <очередь>.dlq}
  * (design.md D5–D6).
  */
-@AutoConfiguration(after = {
-        HibernateJpaAutoConfiguration.class,
-        DataJpaRepositoriesAutoConfiguration.class,
-        SharedJpaAutoConfiguration.class
-})
+@AutoConfiguration(after = InboxAutoConfiguration.class)
 @ConditionalOnClass(ConnectionFactory.class)
 @EnableConfigurationProperties(RabbitMqInboxProperties.class)
 public class RabbitMqInboxAutoConfiguration {
-
-    @Bean
-    public InboxStore inboxStore(InboxJpaRepository repository) {
-        return new JpaInboxStore(repository);
-    }
-
-    @Bean
-    public InboxEventDispatcher inboxEventDispatcher(ApplicationContext context,
-                                                     ObjectMapper objectMapper,
-                                                     RabbitMqInboxProperties properties) {
-        return new InboxEventDispatcher(context, objectMapper, inboxConfiguration(properties));
-    }
 
     @Bean
     public InboxRabbitListener inboxRabbitListener(InboxStore store,
@@ -166,16 +142,4 @@ public class RabbitMqInboxAutoConfiguration {
                 .to(txboxDeadLetterExchange).with(properties.queue());
     }
 
-    /**
-     * Адаптер под контракт диспетчера: из {@link InboxConfiguration} он использует
-     * только {@code domainEventBasePackages()}.
-     */
-    private static InboxConfiguration inboxConfiguration(RabbitMqInboxProperties properties) {
-        return new InboxConfiguration() {
-            @Override
-            public List<String> domainEventBasePackages() {
-                return properties.domainEventBasePackages();
-            }
-        };
-    }
 }

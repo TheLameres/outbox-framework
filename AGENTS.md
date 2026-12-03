@@ -19,15 +19,15 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
 
 - `txbox-core`, `txbox-jpa`, `txbox-kafka`, `txbox-rabbitmq` — общая база (модель событий,
   JPA-абстракции, Kafka- и RabbitMQ-конвертеры)
-- `txbox-producer/*` — исходящая сторона (outbox): `*-api`, `*-jpa`, `*-kafka`, `*-starter`,
-  `*-rabbitmq`, `*-rabbitmq-starter`
+- `txbox-producer/*` — исходящая сторона (outbox): `*-api`, `*-jpa`, `*-kafka`,
+  `*-core-starter`, `*-kafka-starter`, `*-rabbitmq`, `*-rabbitmq-starter`
 - `txbox-consumer/*` — входящая сторона (inbox): `*-api` (контракты, `InboxEventDispatcher`,
   `ProcessingOutcomeClassifier`, `InboxConfiguration`), `*-jpa` (+ Liquibase-changelog inbox),
-  `*-kafka` (только `InboxKafkaListener` + Kafka-конфигурация), `*-starter`,
-  `*-rabbitmq`, `*-rabbitmq-starter`
+  `*-kafka` (только `InboxKafkaListener` + Kafka-конфигурация),
+  `*-core-starter`, `*-kafka-starter`, `*-rabbitmq`, `*-rabbitmq-starter`
 - `txbox-examples/*` — демо: `txbox-full-example` (один процесс), `txbox-coffeeshop-example` (сага из трёх сервисов)
 
-Сервис подключает только нужные стартеры: `txbox-producer-starter` + `txbox-consumer-starter`
+Сервис подключает только нужные стартеры: `txbox-producer-kafka-starter` + `txbox-consumer-kafka-starter`
 (Kafka) или `txbox-producer-rabbitmq-starter` + `txbox-consumer-rabbitmq-starter` (RabbitMQ).
 
 ## 3. Инварианты кода
@@ -45,7 +45,7 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
 ## 4. Команды сборки и тестов
 
 - `mvn clean install` — весь реактор с тестами (`-DskipTests` — без тестов)
-- `mvn -pl txbox-consumer/txbox-consumer-starter -am test` — интеграционные тесты (Kafka)
+- `mvn -pl txbox-consumer/txbox-consumer-kafka-starter -am test` — интеграционные тесты (Kafka)
 - `mvn -pl txbox-consumer/txbox-consumer-rabbitmq-starter -am test` — интеграционные тесты (RabbitMQ)
 - Интеграционные тесты требуют запущенный Docker (Testcontainers: PostgreSQL + Kafka/RabbitMQ)
 - Требования окружения: JDK 25, Maven 3.9+, Docker

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Kafka-слушатель входящих событий.
  *
  * <p>Зависит только от txbox-consumer-api, txbox-consumer-jpa, txbox-kafka.
- * Не зависит от txbox-consumer-starter — конфигурация приходит через
+ * Не зависит от txbox-consumer-kafka-starter — конфигурация приходит через
  * property-placeholders в @KafkaListener, containerFactory задаётся снаружи.
  *
  * <p>Цикл обработки (одна TX):

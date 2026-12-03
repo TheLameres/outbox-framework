@@ -84,7 +84,12 @@
             </dependency>
             <dependency>
                 <groupId>thelameres</groupId>
-                <artifactId>txbox-producer-starter</artifactId>
+                <artifactId>txbox-producer-core-starter</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-producer-kafka-starter</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
             <!-- Consumer (Phase 3) -->
@@ -115,7 +120,12 @@
             </dependency>
             <dependency>
                 <groupId>thelameres</groupId>
-                <artifactId>txbox-consumer-starter</artifactId>
+                <artifactId>txbox-consumer-core-starter</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-consumer-kafka-starter</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
         </dependencies>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>thelameres</groupId>
+        <artifactId>txbox-producer</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>txbox-producer-kafka-starter</artifactId>
+    <name>TxBox :: Producer :: Kafka Spring Boot Starter</name>
+    <description>Kafka auto-configuration for TxBox Outbox</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-producer-core-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-producer-kafka</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

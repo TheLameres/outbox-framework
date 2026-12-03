@@ -20,7 +20,7 @@ import java.util.LinkedHashMap;
  * добавляя producer-специфичные поля: aggregateType, aggregateId, createdAt, attempt, claimedAt.
  *
  * <p>Таблица переименована в {@code txbox_outbox_events} — Liquibase-миграция
- * в txbox-producer-starter выполняет ALTER TABLE при старте.
+ * в txbox-producer-core-starter выполняет ALTER TABLE при старте.
  */
 @Entity
 @Table(

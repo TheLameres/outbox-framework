@@ -1,7 +1,7 @@
 package io.txbox.producer.api;
 
 import io.txbox.core.model.OutboxMessage;
-
+import io.txbox.core.store.MessageStore;
 import java.util.List;
 import java.util.UUID;
 

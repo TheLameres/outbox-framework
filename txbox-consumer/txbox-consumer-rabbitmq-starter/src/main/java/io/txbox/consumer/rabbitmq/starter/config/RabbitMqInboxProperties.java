@@ -8,7 +8,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
-import java.util.List;
 
 /**
  * Конфигурация RabbitMQ-консьюмера (inbox). Prefix: {@code txbox.consumer.rabbitmq}.
@@ -43,16 +42,8 @@ public record RabbitMqInboxProperties(
         @DefaultValue("txbox.dlx")
         String deadLetterExchange,
 
-        @Valid @DefaultValue Retry retry,
-
-        @DefaultValue List<String> domainEventBasePackages
+        @Valid @DefaultValue Retry retry
 ) {
-
-    public RabbitMqInboxProperties {
-        if (domainEventBasePackages == null) {
-            domainEventBasePackages = List.of();
-        }
-    }
 
     public record Retry(
             @Min(value = 1, message = "max-attempts must be >= 1")

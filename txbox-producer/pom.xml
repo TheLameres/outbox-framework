@@ -21,7 +21,8 @@
         <module>txbox-producer-kafka</module>
         <module>txbox-producer-rabbitmq</module>
         <module>txbox-producer-rabbitmq-starter</module>
-        <module>txbox-producer-starter</module>
+        <module>txbox-producer-core-starter</module>
+        <module>txbox-producer-kafka-starter</module>
     </modules>
 
 </project>

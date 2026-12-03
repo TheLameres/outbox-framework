@@ -21,7 +21,8 @@
         <module>txbox-consumer-kafka</module>
         <module>txbox-consumer-rabbitmq</module>
         <module>txbox-consumer-rabbitmq-starter</module>
-        <module>txbox-consumer-starter</module>
+        <module>txbox-consumer-core-starter</module>
+        <module>txbox-consumer-kafka-starter</module>
     </modules>
 
 </project>

@@ -1,2 +1,1 @@
-io.txbox.consumer.rabbitmq.starter.config.RabbitMqInboxJpaAutoConfiguration
 io.txbox.consumer.rabbitmq.starter.config.RabbitMqInboxAutoConfiguration

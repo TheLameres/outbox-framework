@@ -18,9 +18,8 @@ import org.springframework.context.annotation.Bean;
  * Автоконфигурация RabbitMQ-продюсера outbox: публикатор с publisher confirms,
  * topic-exchange {@code txbox.events}, маршрутизация через {@link DestinationResolver}.
  *
- * <p>Регистрируется ДО {@link OutboxAutoConfiguration}: его Kafka-бины
- * ({@code @ConditionalOnMissingBean(OutboxPublisher.class)}) отступают, когда
- * RabbitMQ-публикатор уже зарегистрирован.
+ * <p>Регистрируется ДО {@link OutboxAutoConfiguration}: RabbitMQ-публикатор
+ * уже доступен при создании общего {@code OutboxPoller}.
  */
 @AutoConfiguration(before = OutboxAutoConfiguration.class)
 @ConditionalOnClass(RabbitTemplate.class)

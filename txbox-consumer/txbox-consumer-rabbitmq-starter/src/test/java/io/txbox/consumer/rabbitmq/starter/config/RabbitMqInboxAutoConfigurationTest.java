@@ -1,9 +1,15 @@
 package io.txbox.consumer.rabbitmq.starter.config;
 
+import io.txbox.consumer.dispatcher.InboxEventDispatcher;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.consumer.rabbitmq.listener.InboxRabbitListener;
 import io.txbox.consumer.rabbitmq.starter.registrar.InboxRabbitListenerRegistrar;
+import io.txbox.consumer.starter.config.InboxAutoConfiguration;
+import io.txbox.consumer.starter.config.InboxEntityAutoConfiguration;
+import io.txbox.consumer.starter.health.InboxHealthIndicator;
+import io.txbox.consumer.starter.metrics.InboxMetrics;
 import io.txbox.consumer.store.InboxStore;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Binding;
@@ -16,16 +22,19 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFacto
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
 import org.springframework.amqp.listener.ListenerExecutionFailedException;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.util.ClassUtils;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
 class RabbitMqInboxAutoConfigurationTest {
@@ -33,8 +42,14 @@ class RabbitMqInboxAutoConfigurationTest {
     ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
                     ConfigurationPropertiesAutoConfiguration.class,
+                    InboxEntityAutoConfiguration.class,
+                    InboxAutoConfiguration.class,
                     RabbitMqInboxAutoConfiguration.class))
-            .withBean(InboxJpaRepository.class, () -> mock(InboxJpaRepository.class))
+            // После repository scanning, но до создания настоящего repository.
+            .withBean(BeanFactoryPostProcessor.class, () -> beanFactory ->
+                    beanFactory.registerSingleton("inboxJpaRepository", mock(InboxJpaRepository.class)))
+            .withBean(EntityManagerFactory.class,
+                    () -> mock(EntityManagerFactory.class, RETURNS_DEEP_STUBS))
             .withBean(ConnectionFactory.class, () -> mock(ConnectionFactory.class))
             // в реальном приложении создаётся Boot RabbitAnnotationDrivenConfiguration
             .withBean(RabbitListenerEndpointRegistry.class, () -> mock(RabbitListenerEndpointRegistry.class))
@@ -44,9 +59,16 @@ class RabbitMqInboxAutoConfigurationTest {
     void registersListenerStoreAndRegistrar() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(InboxStore.class);
+            assertThat(context).hasSingleBean(InboxEventDispatcher.class);
+            assertThat(context).hasSingleBean(InboxHealthIndicator.class);
+            assertThat(context).hasSingleBean(InboxMetrics.class);
             assertThat(context).hasSingleBean(InboxRabbitListener.class);
             assertThat(context).hasSingleBean(InboxRabbitListenerRegistrar.class);
             assertThat(context).hasSingleBean(SimpleRabbitListenerContainerFactory.class);
+            assertThat(context).hasBean("inboxRabbitListenerContainerFactory");
+            assertThat(context).hasBean("inboxRabbitListenerRegistrar");
+            assertThat(ClassUtils.isPresent(
+                    "org.springframework.kafka.core.ConsumerFactory", context.getClassLoader())).isFalse();
         });
     }
 

@@ -21,7 +21,7 @@
         </dependency>
         <dependency>
             <groupId>thelameres</groupId>
-            <artifactId>txbox-consumer-jpa</artifactId>
+            <artifactId>txbox-consumer-core-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -56,7 +56,8 @@ outbox-framework (pom)
 │   ├── txbox-producer-api               — OutboxStore, OutboxPublisher, PublishOutcome
 │   ├── txbox-producer-jpa               — JpaOutboxStore, OutboxEventEntity
 │   ├── txbox-producer-kafka             — KafkaOutboxPublisher
-│   ├── txbox-producer-starter           — автоконфигурация: OutboxTemplate, OutboxPoller, maintenance, health, metrics
+│   ├── txbox-producer-core-starter      — общая автоконфигурация: OutboxTemplate, OutboxPoller, maintenance, health, metrics
+│   ├── txbox-producer-kafka-starter     — Kafka-автоконфигурация и properties (включает core starter)
 │   ├── txbox-producer-rabbitmq          — RabbitMqOutboxPublisher (publisher confirms)
 │   └── txbox-producer-rabbitmq-starter  — автоконфигурация RabbitMQ-продюсера (exchange, confirms)
 │
@@ -65,7 +66,8 @@ outbox-framework (pom)
 │   │                                      InboxEventDispatcher, ProcessingOutcomeClassifier, InboxConfiguration
 │   ├── txbox-consumer-jpa               — JpaInboxStore, InboxMessageEntity, Liquibase-changelog inbox
 │   ├── txbox-consumer-kafka             — InboxKafkaListener, KafkaInboxConfiguration
-│   ├── txbox-consumer-starter           — автоконфигурация inbox (Kafka)
+│   ├── txbox-consumer-core-starter      — общая автоконфигурация inbox (store, dispatcher, health, metrics)
+│   ├── txbox-consumer-kafka-starter     — Kafka listener/container/registrar и properties (включает core starter)
 │   ├── txbox-consumer-rabbitmq          — InboxRabbitListener
 │   └── txbox-consumer-rabbitmq-starter  — автоконфигурация RabbitMQ-консьюмера (топология, retry, DLQ)
 │
@@ -74,7 +76,7 @@ outbox-framework (pom)
     └── txbox-coffeeshop-example — распределённый пример: сага из трёх сервисов
 ```
 
-Сервис подключает ровно то, что нужно: `txbox-producer-starter`, `txbox-consumer-starter` или оба
+Сервис подключает ровно то, что нужно: `txbox-producer-kafka-starter`, `txbox-consumer-kafka-starter` или оба
 (транспорт Kafka), либо `txbox-producer-rabbitmq-starter` / `txbox-consumer-rabbitmq-starter`
 (транспорт RabbitMQ). Транспорты альтернативны: микс в одном сервисе не поддерживается.
 
@@ -213,7 +215,7 @@ mvn clean install                 # весь реактор с тестами
 mvn clean install -DskipTests     # без тестов
 ```
 
-Интеграционные тесты (`txbox-consumer-starter`, примеры) поднимают PostgreSQL и Kafka через
+Интеграционные тесты (`txbox-consumer-kafka-starter`, примеры) поднимают PostgreSQL и Kafka через
 Testcontainers — нужен запущенный Docker.
 
 ### Кофейня в Docker
@@ -236,6 +238,21 @@ curl -X POST http://localhost:8080/api/orders \
 ## Конфигурация
 
 ### Продюсер (`txbox.producer.*`)
+
+Для Kafka подключается `txbox-producer-kafka-starter`; `txbox-producer-core-starter` приходит
+транзитивно и отдельно нужен только для собственного транспорта:
+
+```xml
+<dependency>
+    <groupId>thelameres</groupId>
+    <artifactId>txbox-producer-kafka-starter</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+
+**Миграция:** замените `txbox-producer-starter` на `txbox-producer-kafka-starter`. Kafka-properties
+перенесены из `OutboxProperties.Kafka` в `KafkaOutboxProperties`; YAML-ключи `txbox.producer.kafka.*`
+и их дефолты не изменились.
 
 ```yaml
 txbox:
@@ -266,6 +283,21 @@ txbox:
 
 ### Консьюмер (`txbox.consumer.*`)
 
+Для Kafka подключается `txbox-consumer-kafka-starter`; `txbox-consumer-core-starter` приходит
+транзитивно. Общие `InboxProperties` содержат JPA и пакеты сканирования, а
+`KafkaInboxProperties` — секцию `txbox.consumer.kafka`.
+
+```xml
+<dependency>
+    <groupId>thelameres</groupId>
+    <artifactId>txbox-consumer-kafka-starter</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+
+**Миграция:** замените `txbox-consumer-starter` на `txbox-consumer-kafka-starter`.
+Внешние YAML-ключи `txbox.consumer.*` и их дефолты не изменились.
+
 ```yaml
 txbox:
   consumer:
@@ -292,8 +324,12 @@ txbox:
 Стартер включает publisher confirms (`ConfirmType.CORRELATED`), декларирует exchange
 и регистрирует `RabbitMqOutboxPublisher` вместо Kafka-публикатора. `OutboxPoller`
 не меняется: те же три транзакции, nack/таймаут → повтор, ошибки сериализации → `FAILED`.
+Общие outbox-бины поставляет `txbox-producer-core-starter`; Kafka dependencies не подключаются.
 
 ### Консьюмер RabbitMQ (`txbox.consumer.rabbitmq.*`)
+
+Общие store, dispatcher, health, metrics и entity/repository registration поставляет
+`txbox-consumer-core-starter`; Kafka dependencies и Kafka listener не подключаются.
 
 ```yaml
 txbox:
@@ -310,6 +346,10 @@ txbox:
     domain-event-base-packages:
       - com.example.events
 ```
+
+**Миграция:** недокументированный ключ `txbox.consumer.rabbitmq.domain-event-base-packages`
+удалён. Перенесите его значение в общий `txbox.consumer.domain-event-base-packages`;
+queue/exchange/DLX/retry keys не изменились.
 
 Стартер декларирует топологию: основную очередь (с `x-dead-letter-exchange` и
 `x-single-active-consumer`), DLX `txbox.dlx` и DLQ `<очередь>.dlq`. `InboxRabbitListener`
@@ -367,14 +407,14 @@ inbox: RECEIVED ──handler ok──▶ PROCESSED
 - **Юнит** (`txbox-consumer-api`): диспетчеризация, классификация исходов; (`txbox-consumer-kafka`) — поведение listener'а.
 - **Контрактные** (`txbox-coffeeshop-domain`): события переживают JSON-раундтрип и находятся
   сканером по тем же `eventType`, что уезжают в Kafka.
-- **Интеграционные** (`txbox-consumer-starter`, `IntegrationRetryableTest`): реальные Kafka +
+- **Интеграционные** (`txbox-consumer-kafka-starter`, `IntegrationRetryableTest`): реальные Kafka +
   PostgreSQL через Testcontainers, сквозной сценарий «временная ошибка → повтор → успех».
 - **Интеграционные RabbitMQ** (`txbox-consumer-rabbitmq-starter`, `RabbitMqIntegrationTest`):
   реальные RabbitMQ + PostgreSQL, сквозной publish → consume, дедуп по `messageId`,
   Retryable → DLQ после исчерпания попыток, Fatal → DLQ без повторов.
 
 ```bash
-mvn -pl txbox-consumer/txbox-consumer-starter -am test            # Kafka, нужен Docker
+mvn -pl txbox-consumer/txbox-consumer-kafka-starter -am test      # Kafka, нужен Docker
 mvn -pl txbox-consumer/txbox-consumer-rabbitmq-starter -am test   # RabbitMQ, нужен Docker
 ```
 

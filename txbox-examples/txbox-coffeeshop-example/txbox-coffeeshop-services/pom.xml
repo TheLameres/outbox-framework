@@ -22,7 +22,7 @@
 
     <!--
         Общий стек всех трёх сервисов. Каждый сервис держит ОБЕ стороны паттерна:
-        outbox (producer-starter) и inbox (consumer-starter), но каждая транзакция —
+        outbox (producer-kafka-starter) и inbox (consumer-kafka-starter), но каждая транзакция —
         локальная, в своей базе.
 
         Доменные события лежат в txbox-coffeeshop-domain и попадают на classpath
@@ -38,11 +38,11 @@
 
         <dependency>
             <groupId>thelameres</groupId>
-            <artifactId>txbox-producer-starter</artifactId>
+            <artifactId>txbox-producer-kafka-starter</artifactId>
         </dependency>
         <dependency>
             <groupId>thelameres</groupId>
-            <artifactId>txbox-consumer-starter</artifactId>
+            <artifactId>txbox-consumer-kafka-starter</artifactId>
         </dependency>
 
         <dependency>
