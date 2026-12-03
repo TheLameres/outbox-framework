@@ -44,3 +44,4 @@ out/
 ### VS Code ###
 .vscode/
 /amplicode.xml
+/txbox-examples/txbox-coffeeshop-example/txbox-coffeeshop-ui/txbox-coffeeshop-admin-ui-service/src/main/frontend/generated/
