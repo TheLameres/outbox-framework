@@ -9,39 +9,48 @@ import java.util.Set;
  * (подтверждение, отказ, компенсация) должны проверяться в одном месте.
  *
  * <pre>
- * PLACED ──▶ CONFIRMED ──▶ PREPARING ──▶ READY ──▶ COMPLETED
+ * PLACED ──▶ CONFIRMED ──▶ PREPARING ──▶ READY
  *   │            │              │
  *   ├──▶ REJECTED└──▶ CANCELLED ┘
  *   └──▶ CANCELLED
  * </pre>
  *
- * <p>{@code REJECTED} — отказ по бизнес-причине (нет ингредиентов).
- * {@code CANCELLED} — отмена инициатором. Оба статуса терминальны.
+ * <p>{@code READY} — успешное завершение, {@code REJECTED} — отказ по бизнес-причине
+ * (нет ингредиентов), {@code CANCELLED} — отмена инициатором. Все три статуса терминальны.
  */
 public enum OrderStatus {
 
-    /** Заказ принят, событие {@code order.placed} опубликовано. */
+    /**
+     * Заказ принят, событие {@code order.placed} опубликовано.
+     */
     PLACED,
 
-    /** Склад зарезервировал ингредиенты. */
+    /**
+     * Склад зарезервировал ингредиенты.
+     */
     CONFIRMED,
 
-    /** Бариста начал готовить. */
+    /**
+     * Бариста начал готовить.
+     */
     PREPARING,
 
-    /** Напиток готов, ожидает выдачи. */
+    /**
+     * Напиток готов; заказ успешно завершён.
+     */
     READY,
 
-    /** Заказ выдан гостю. */
-    COMPLETED,
-
-    /** Отменён инициатором; резерв должен быть освобождён. */
+    /**
+     * Отменён инициатором; резерв должен быть освобождён.
+     */
     CANCELLED,
 
-    /** Отклонён: ингредиентов не хватило. */
+    /**
+     * Отклонён: ингредиентов не хватило.
+     */
     REJECTED;
 
-    private static final Set<OrderStatus> TERMINAL = Set.of(COMPLETED, CANCELLED, REJECTED);
+    private static final Set<OrderStatus> TERMINAL = Set.of(READY, CANCELLED, REJECTED);
 
     /**
      * Допустимые переходы из текущего статуса.
@@ -51,8 +60,7 @@ public enum OrderStatus {
             case PLACED -> Set.of(CONFIRMED, REJECTED, CANCELLED);
             case CONFIRMED -> Set.of(PREPARING, CANCELLED);
             case PREPARING -> Set.of(READY, CANCELLED);
-            case READY -> Set.of(COMPLETED, CANCELLED);
-            case COMPLETED, CANCELLED, REJECTED -> Set.of();
+            case READY, CANCELLED, REJECTED -> Set.of();
         };
     }
 

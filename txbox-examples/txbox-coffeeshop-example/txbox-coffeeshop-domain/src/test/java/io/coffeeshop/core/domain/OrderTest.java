@@ -1,7 +1,6 @@
 package io.coffeeshop.core.domain;
 
 import org.junit.jupiter.api.Test;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -31,10 +30,9 @@ class OrderTest {
         var order = newOrder()
                 .confirm()
                 .startPreparing()
-                .markReady()
-                .complete();
+                .markReady();
 
-        assertThat(order.status()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(order.status()).isEqualTo(OrderStatus.READY);
         assertThat(order.status().isTerminal()).isTrue();
     }
 
@@ -58,17 +56,17 @@ class OrderTest {
     void illegalTransitionIsRejected() {
         var order = newOrder();   // PLACED
 
-        assertThatThrownBy(order::complete)
+        assertThatThrownBy(order::markReady)
                 .isInstanceOf(OrderStateException.class)
                 .hasMessageContaining("PLACED")
-                .hasMessageContaining("COMPLETED");
+                .hasMessageContaining("READY");
     }
 
     @Test
     void terminalStatusAllowsNoFurtherTransitions() {
-        var completed = newOrder().confirm().startPreparing().markReady().complete();
+        var ready = newOrder().confirm().startPreparing().markReady();
 
-        assertThatThrownBy(() -> completed.cancel("too late"))
+        assertThatThrownBy(() -> ready.cancel("too late"))
                 .isInstanceOf(OrderStateException.class);
     }
 
@@ -76,7 +74,7 @@ class OrderTest {
     void stateViolationIsIllegalStateSoClassifierTreatsItAsFatal() {
         // Классификатор фреймворка маппит IllegalStateException -> ProcessingOutcome.Fatal.
         // Нарушение бизнес-правила не должно ретраиться бесконечно.
-        assertThatThrownBy(() -> newOrder().complete())
+        assertThatThrownBy(() -> newOrder().markReady())
                 .isInstanceOf(IllegalStateException.class);
     }
 

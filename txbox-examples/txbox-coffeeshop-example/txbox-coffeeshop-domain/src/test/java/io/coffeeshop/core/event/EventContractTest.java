@@ -7,7 +7,6 @@ import io.txbox.core.event.DomainEvent;
 import io.txbox.core.event.DomainEventScanner;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -44,10 +43,10 @@ class EventContractTest {
         assertThat(registry).containsKeys(
                 "order.placed",
                 "order.cancelled",
-                "order.completed",
                 "inventory.reserved",
                 "inventory.rejected",
                 "inventory.released",
+                "barista.drink-started",
                 "barista.drink-prepared",
                 "barista.drink-failed");
 
@@ -148,9 +147,12 @@ class EventContractTest {
 
     @Test
     void baristaEventsSurviveRoundTrip() {
+        var started = new BaristaEvents.DrinkStarted(ORDER_ID, "T-17", NOW);
         var prepared = new BaristaEvents.DrinkPrepared(ORDER_ID, "T-17", NOW);
         var failed = new BaristaEvents.DrinkPreparationFailed(ORDER_ID, "grinder jam", NOW);
 
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(started),
+                BaristaEvents.DrinkStarted.class).orderId()).isEqualTo(ORDER_ID);
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(prepared),
                 BaristaEvents.DrinkPrepared.class).ticketNo()).isEqualTo("T-17");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(failed),

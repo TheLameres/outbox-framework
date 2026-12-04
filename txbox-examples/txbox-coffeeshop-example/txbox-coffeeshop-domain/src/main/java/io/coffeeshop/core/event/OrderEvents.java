@@ -3,7 +3,6 @@ package io.coffeeshop.core.event;
 import io.coffeeshop.core.domain.IngredientRequirement;
 import io.coffeeshop.core.domain.Money;
 import io.txbox.core.event.DomainEvent;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +24,9 @@ import java.util.UUID;
  */
 public sealed interface OrderEvents {
 
-    /** Стабильное имя агрегата — попадает в заголовок {@code txbox-aggregate-type}. */
+    /**
+     * Стабильное имя агрегата — попадает в заголовок {@code txbox-aggregate-type}.
+     */
     String AGGREGATE_TYPE = "Order";
 
     // ── order.placed ──────────────────────────────────────────────────────────
@@ -89,14 +90,26 @@ public sealed interface OrderEvents {
      * по коду причины, а не разбирает строку.
      */
     enum CancellationReason {
-        /** Отменил гость. */
+        /**
+         * Отменил гость.
+         */
         GUEST_REQUEST,
-        /** Отменил оператор. */
+        /**
+         * Отменил оператор.
+         */
         OPERATOR_REQUEST,
-        /** Не хватило ингредиентов. */
+        /**
+         * Не хватило ингредиентов.
+         */
         OUT_OF_STOCK,
-        /** Не удалось приготовить. */
-        PREPARATION_FAILED
+        /**
+         * Не удалось приготовить.
+         */
+        PREPARATION_FAILED,
+        /**
+         * Истёк срок ожидания ответа сервиса.
+         */
+        TIMEOUT
     }
 
     /**
@@ -107,14 +120,5 @@ public sealed interface OrderEvents {
                           CancellationReason reason,
                           String details,
                           Instant cancelledAt) implements OrderEvents {
-    }
-
-    // ── order.completed ───────────────────────────────────────────────────────
-
-    /**
-     * Заказ выдан гостю — финальное событие саги.
-     */
-    @DomainEvent(eventType = "order.completed")
-    record OrderCompleted(UUID orderId, Instant completedAt) implements OrderEvents {
     }
 }

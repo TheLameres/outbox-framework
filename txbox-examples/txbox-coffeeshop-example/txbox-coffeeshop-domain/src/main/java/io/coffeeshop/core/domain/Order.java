@@ -71,10 +71,6 @@ public record Order(UUID id,
         return transitionTo(OrderStatus.READY, null);
     }
 
-    public Order complete() {
-        return transitionTo(OrderStatus.COMPLETED, null);
-    }
-
     /**
      * Отмена инициатором (гостем или оператором).
      */

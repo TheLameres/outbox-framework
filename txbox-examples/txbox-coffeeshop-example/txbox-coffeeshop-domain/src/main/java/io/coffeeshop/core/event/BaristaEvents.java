@@ -1,7 +1,6 @@
 package io.coffeeshop.core.event;
 
 import io.txbox.core.event.DomainEvent;
-
 import java.time.Instant;
 import java.util.UUID;
 
@@ -10,8 +9,19 @@ import java.util.UUID;
  */
 public sealed interface BaristaEvents {
 
-    /** Стабильное имя агрегата — заголовок {@code txbox-aggregate-type}. */
+    /**
+     * Стабильное имя агрегата — заголовок {@code txbox-aggregate-type}.
+     */
     String AGGREGATE_TYPE = "Barista";
+
+    /**
+     * Бариста начал готовить. Сервис заказа переводит заказ в {@code PREPARING}.
+     */
+    @DomainEvent(eventType = "barista.drink-started")
+    record DrinkStarted(UUID orderId,
+                        String ticketNo,
+                        Instant startedAt) implements BaristaEvents {
+    }
 
     /**
      * Напиток готов. Сервис заказа переводит заказ в {@code READY}.
