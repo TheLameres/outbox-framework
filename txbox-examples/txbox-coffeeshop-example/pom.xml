@@ -21,7 +21,77 @@
     <modules>
         <module>txbox-coffeeshop-domain</module>
         <module>txbox-coffeeshop-services</module>
+        <module>txbox-coffeeshop-ui</module>
     </modules>
+
+    <properties>
+        <jkube.version>1.20.0</jkube.version>
+        <coffeeshop.buildpacks.builder>paketobuildpacks/builder-noble-java-tiny:0.0.227</coffeeshop.buildpacks.builder>
+        <coffeeshop.buildpacks.run-image>paketobuildpacks/ubuntu-noble-run-tiny:0.0.167</coffeeshop.buildpacks.run-image>
+        <image.tag>${project.version}</image.tag>
+        <image.pullPolicy>IfNotPresent</image.pullPolicy>
+        <jkube.generator.name>${image.repository}:${image.tag}</jkube.generator.name>
+        <deployment.replicas>1</deployment.replicas>
+        <resources.requests.cpu>250m</resources.requests.cpu>
+        <resources.requests.memory>512Mi</resources.requests.memory>
+        <resources.limits.cpu>1</resources.limits.cpu>
+        <resources.limits.memory>1Gi</resources.limits.memory>
+        <kafka.bootstrapServers>kafka:9092</kafka.bootstrapServers>
+        <txbox.topic>coffee.events</txbox.topic>
+        <database.url>jdbc:postgresql://postgresql:5432/coffeeshop_order</database.url>
+        <database.name>coffeeshop_order</database.name>
+        <saga.inventoryTimeout>2m</saga.inventoryTimeout>
+        <saga.baristaTimeout>5m</saga.baristaTimeout>
+        <saga.timeoutCheckInterval>1s</saga.timeoutCheckInterval>
+        <ui.orderServiceUrl>http://order-service:8080</ui.orderServiceUrl>
+        <ui.inventoryServiceUrl>http://inventory-service:8080</ui.inventoryServiceUrl>
+        <ui.baristaServiceUrl>http://barista-service:8080</ui.baristaServiceUrl>
+        <ui.httpConnectTimeout>2s</ui.httpConnectTimeout>
+        <ui.httpReadTimeout>5s</ui.httpReadTimeout>
+        <service.nodePort>30083</service.nodePort>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.eclipse.jkube</groupId>
+                <artifactId>kubernetes-maven-plugin</artifactId>
+                <version>${jkube.version}</version>
+                <configuration>
+                    <enricher>
+                        <excludes>
+                            <exclude>jkube-service</exclude>
+                        </excludes>
+                    </enricher>
+                    <helm>
+                        <parameters>
+                            <parameter><name>image.repository</name><value>{{ .Values.image.repository }}</value></parameter>
+                            <parameter><name>image.tag</name><value>{{ .Values.image.tag }}</value></parameter>
+                            <parameter><name>image.pullPolicy</name><value>{{ .Values.image.pullPolicy }}</value></parameter>
+                            <parameter><name>deployment.replicas</name><value>{{ .Values.deployment.replicas }}</value></parameter>
+                            <parameter><name>resources.requests.cpu</name><value>{{ .Values.resources.requests.cpu }}</value></parameter>
+                            <parameter><name>resources.requests.memory</name><value>{{ .Values.resources.requests.memory }}</value></parameter>
+                            <parameter><name>resources.limits.cpu</name><value>{{ .Values.resources.limits.cpu }}</value></parameter>
+                            <parameter><name>resources.limits.memory</name><value>{{ .Values.resources.limits.memory }}</value></parameter>
+                            <parameter><name>database.url</name><value>{{ .Values.database.url }}</value></parameter>
+                            <parameter><name>database.name</name><value>{{ .Values.database.name }}</value></parameter>
+                            <parameter><name>kafka.bootstrapServers</name><value>{{ .Values.kafka.bootstrapServers }}</value></parameter>
+                            <parameter><name>txbox.topic</name><value>{{ .Values.txbox.topic }}</value></parameter>
+                            <parameter><name>saga.inventoryTimeout</name><value>{{ .Values.saga.inventoryTimeout }}</value></parameter>
+                            <parameter><name>saga.baristaTimeout</name><value>{{ .Values.saga.baristaTimeout }}</value></parameter>
+                            <parameter><name>saga.timeoutCheckInterval</name><value>{{ .Values.saga.timeoutCheckInterval }}</value></parameter>
+                            <parameter><name>ui.orderServiceUrl</name><value>{{ .Values.ui.orderServiceUrl }}</value></parameter>
+                            <parameter><name>ui.inventoryServiceUrl</name><value>{{ .Values.ui.inventoryServiceUrl }}</value></parameter>
+                            <parameter><name>ui.baristaServiceUrl</name><value>{{ .Values.ui.baristaServiceUrl }}</value></parameter>
+                            <parameter><name>ui.httpConnectTimeout</name><value>{{ .Values.ui.httpConnectTimeout }}</value></parameter>
+                            <parameter><name>ui.httpReadTimeout</name><value>{{ .Values.ui.httpReadTimeout }}</value></parameter>
+                            <parameter><name>service.nodePort</name><value>{{ .Values.service.nodePort }}</value></parameter>
+                        </parameters>
+                    </helm>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
     <dependencyManagement>
         <dependencies>
