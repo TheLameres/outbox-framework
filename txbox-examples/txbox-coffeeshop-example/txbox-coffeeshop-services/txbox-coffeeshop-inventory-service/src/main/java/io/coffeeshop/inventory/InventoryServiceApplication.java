@@ -6,8 +6,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 /**
  * Сервис склада.
  *
- * <p>Владеет таблицами {@code ingredients}, {@code stock_levels}, {@code reservations}.
- * Слушает {@code order.placed} и {@code order.cancelled}, публикует
+ * <p>Владеет таблицами {@code ingredients}, {@code stock_levels}, {@code reservations}
+ * и {@code inventory_order_decisions}. Слушает {@code order.placed},
+ * {@code order.cancelled} и {@code barista.drink-prepared}, публикует
  * {@code inventory.reserved} / {@code inventory.rejected} / {@code inventory.released}.
  */
 @SpringBootApplication

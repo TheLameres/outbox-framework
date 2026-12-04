@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="order-006-saga-deadlines" author="coffeeshop">
+        <addColumn tableName="orders">
+            <column name="inventory_deadline_at" type="timestamptz"/>
+            <column name="barista_deadline_at" type="timestamptz"/>
+            <column name="cancellation_reason" type="varchar(32)"/>
+        </addColumn>
+        <createIndex indexName="idx_orders_inventory_deadline" tableName="orders">
+            <column name="inventory_deadline_at"/>
+        </createIndex>
+        <createIndex indexName="idx_orders_barista_deadline" tableName="orders">
+            <column name="barista_deadline_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

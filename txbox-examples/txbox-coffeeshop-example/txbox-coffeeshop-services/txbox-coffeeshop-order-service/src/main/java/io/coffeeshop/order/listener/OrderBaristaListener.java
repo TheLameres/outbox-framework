@@ -18,6 +18,13 @@ public class OrderBaristaListener {
 
     private final OrderService orderService;
 
+    @InboxEventHandler(eventType = "barista.drink-started")
+    public void onDrinkStarted(BaristaEvents.DrinkStarted event, InboundEventContext context) {
+        log.info("barista.drink-started: order={}, ticket={}",
+                event.orderId(), event.ticketNo());
+        orderService.startPreparation(event.orderId());
+    }
+
     @InboxEventHandler(eventType = "barista.drink-prepared")
     public void onDrinkPrepared(BaristaEvents.DrinkPrepared event, InboundEventContext context) {
         log.info("barista.drink-prepared: order={}, ticket={}",

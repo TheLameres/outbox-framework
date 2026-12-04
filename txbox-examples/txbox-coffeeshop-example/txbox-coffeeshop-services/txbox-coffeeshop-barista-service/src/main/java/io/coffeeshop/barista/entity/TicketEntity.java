@@ -1,13 +1,18 @@
 package io.coffeeshop.barista.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.Instant;
-import java.util.UUID;
 
 /**
  * Заказ на приготовление (тикет на стойке).
@@ -24,16 +29,30 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class TicketEntity {
 
-    /** Статус приготовления. */
+    /**
+     * Статус приготовления.
+     */
     public enum Status {
-        /** Тикет создан, ожидает бариста. */
+        /**
+         * Тикет создан, ожидает бариста.
+         */
         QUEUED,
-        /** Напиток готовится. */
+        /**
+         * Напиток готовится.
+         */
         PREPARING,
-        /** Напиток готов. */
+        /**
+         * Напиток готов.
+         */
         PREPARED,
-        /** Приготовить не удалось. */
-        FAILED
+        /**
+         * Приготовить не удалось.
+         */
+        FAILED,
+        /**
+         * Заказ отменён; тикет закрыт или сохранён как tombstone.
+         */
+        CANCELLED
     }
 
     @Id
@@ -71,6 +90,17 @@ public class TicketEntity {
         entity.orderId = orderId;
         entity.ticketNo = ticketNo;
         entity.status = Status.QUEUED;
+        entity.createdAt = Instant.now();
+        return entity;
+    }
+
+    public static TicketEntity cancelled(UUID orderId, String ticketNo, String reason) {
+        var entity = new TicketEntity();
+        entity.id = UUID.randomUUID();
+        entity.orderId = orderId;
+        entity.ticketNo = ticketNo;
+        entity.status = Status.CANCELLED;
+        entity.failureReason = reason;
         entity.createdAt = Instant.now();
         return entity;
     }

@@ -5,20 +5,29 @@ import io.coffeeshop.core.domain.InsufficientStockException;
 import io.coffeeshop.core.domain.StockLevel;
 import io.coffeeshop.core.event.InventoryEvents;
 import io.coffeeshop.core.event.OrderEvents;
+import io.coffeeshop.inventory.entity.InventoryOrderDecisionEntity;
 import io.coffeeshop.inventory.entity.ReservationEntity;
 import io.coffeeshop.inventory.entity.StockLevelEntity;
+import io.coffeeshop.inventory.repository.InventoryOrderDecisionRepository;
 import io.coffeeshop.inventory.repository.ReservationRepository;
 import io.coffeeshop.inventory.repository.StockLevelRepository;
 import io.txbox.producer.starter.template.OutboxTemplate;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Резервирование ингредиентов.
@@ -39,6 +48,7 @@ public class InventoryService {
 
     private final StockLevelRepository stockLevelRepository;
     private final ReservationRepository reservationRepository;
+    private final InventoryOrderDecisionRepository decisionRepository;
     private final OutboxTemplate outboxTemplate;
 
     /**
@@ -50,6 +60,10 @@ public class InventoryService {
     @Transactional
     public void reserve(OrderEvents.OrderPlaced event) {
         UUID orderId = event.orderId();
+        if (decisionRepository.existsById(orderId)) {
+            log.info("Terminal inventory decision already exists for order {}, skipping", orderId);
+            return;
+        }
         Map<String, BigDecimal> required = aggregate(event);
 
         if (required.isEmpty()) {
@@ -61,8 +75,7 @@ public class InventoryService {
         // Идемпотентность на уровне бизнеса: повторная доставка события не должна
         // резервировать второй раз. Дедупликация inbox ловит повторы по messageId,
         // это независимая линия защиты — на случай перепубликации с новым id.
-        if (reservationRepository.existsByOrderIdAndIngredientCode(
-                orderId, required.keySet().iterator().next())) {
+        if (reservationRepository.existsByOrderId(orderId)) {
             log.info("Reservation already exists for order {}, skipping", orderId);
             return;
         }
@@ -92,6 +105,8 @@ public class InventoryService {
         }
 
         if (!missing.isEmpty()) {
+            decisionRepository.save(InventoryOrderDecisionEntity.of(
+                    orderId, InventoryOrderDecisionEntity.Decision.REJECTED));
             outboxTemplate.publish(
                     new InventoryEvents.IngredientsRejected(orderId, missing, Instant.now()),
                     InventoryEvents.AGGREGATE_TYPE,
@@ -135,8 +150,10 @@ public class InventoryService {
     @Transactional
     public void release(OrderEvents.OrderCancelled event) {
         UUID orderId = event.orderId();
+        var reservations = reservationRepository.findForUpdateByOrderId(orderId);
+        recordDecision(orderId, InventoryOrderDecisionEntity.Decision.CANCELLED);
 
-        List<ReservationEntity> active = reservationRepository.findByOrderId(orderId).stream()
+        var active = reservations.stream()
                 .filter(r -> r.getStatus() == ReservationEntity.Status.RESERVED)
                 .toList();
 
@@ -146,7 +163,7 @@ public class InventoryService {
             return;
         }
 
-        for (ReservationEntity reservation : active) {
+        active.forEach(reservation -> {
             stockLevelRepository.findForUpdate(reservation.getIngredientCode())
                     .ifPresentOrElse(
                             entity -> entity.apply(
@@ -154,7 +171,7 @@ public class InventoryService {
                             () -> log.warn("Stock level vanished for {}",
                                     reservation.getIngredientCode()));
             reservation.setStatus(ReservationEntity.Status.RELEASED);
-        }
+        });
 
         outboxTemplate.publish(
                 new InventoryEvents.IngredientsReleased(orderId, Instant.now()),
@@ -164,7 +181,57 @@ public class InventoryService {
         log.info("Released {} reservation(s) for order {}", active.size(), orderId);
     }
 
+    /**
+     * Списывает весь активный резерв после успешного приготовления.
+     * Повторный prepared, поздний prepared после release и неизвестный заказ — no-op.
+     */
+    @Transactional
+    public void consume(UUID orderId) {
+        var reservations = reservationRepository.findForUpdateByOrderId(orderId);
+        if (reservations.isEmpty() || reservations.stream()
+                .anyMatch(r -> r.getStatus() != ReservationEntity.Status.RESERVED)) {
+            log.info("Nothing to consume for order {}", orderId);
+            return;
+        }
+
+        reservations.forEach(reservation -> {
+            var stock = stockLevelRepository.findForUpdate(reservation.getIngredientCode())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Stock level vanished for " + reservation.getIngredientCode()));
+            stock.apply(stock.toDomain().consume(reservation.getAmount()));
+        });
+        reservations.forEach(reservation ->
+                reservation.setStatus(ReservationEntity.Status.CONSUMED));
+
+        log.info("Consumed {} reservation(s) for order {}", reservations.size(), orderId);
+    }
+
+    @Transactional
+    public StockLevelEntity replenish(String code, BigDecimal amount) {
+        var entity = findStockForUpdate(code);
+        entity.apply(entity.toDomain().replenish(amount));
+        return entity;
+    }
+
+    @Transactional
+    public StockLevelEntity correctOnHand(String code, BigDecimal onHand) {
+        var entity = findStockForUpdate(code);
+        entity.apply(new StockLevel(code, entity.getUnit(), onHand, entity.getReserved()));
+        return entity;
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
+
+    private StockLevelEntity findStockForUpdate(String code) {
+        return stockLevelRepository.findForUpdate(code)
+                .orElseThrow(() -> new NoSuchElementException("Stock level not found: " + code));
+    }
+
+    private void recordDecision(UUID orderId, InventoryOrderDecisionEntity.Decision decision) {
+        if (!decisionRepository.existsById(orderId)) {
+            decisionRepository.save(InventoryOrderDecisionEntity.of(orderId, decision));
+        }
+    }
 
     private void publishReserved(UUID orderId, List<InventoryEvents.IngredientsReserved.Item> items) {
         outboxTemplate.publish(

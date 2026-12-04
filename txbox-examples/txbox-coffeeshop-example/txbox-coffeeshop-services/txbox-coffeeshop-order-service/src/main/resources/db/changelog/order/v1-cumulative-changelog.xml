@@ -6,5 +6,6 @@
                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
 
     <include file="01-schema.xml" relativeToChangelogFile="true"/>
+    <include file="02-saga-deadlines.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

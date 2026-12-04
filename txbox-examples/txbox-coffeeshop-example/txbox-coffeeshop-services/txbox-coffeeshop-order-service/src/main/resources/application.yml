@@ -23,6 +23,12 @@ server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 
+coffeeshop:
+  saga:
+    inventory-timeout: ${COFFEESHOP_INVENTORY_TIMEOUT:2m}
+    barista-timeout: ${COFFEESHOP_BARISTA_TIMEOUT:5m}
+    timeout-check-interval: ${COFFEESHOP_TIMEOUT_CHECK_INTERVAL:1s}
+
 # ── txbox ────────────────────────────────────────────────────────────────────
 txbox:
   producer:

@@ -28,6 +28,6 @@ public class BaristaInventoryListener {
                                       InboundEventContext context) {
         log.info("inventory.reserved: order={}, messageId={}",
                 event.orderId(), context.messageId());
-        baristaService.prepare(event);
+        baristaService.createTicket(event.orderId());
     }
 }

@@ -1,19 +1,28 @@
 package io.coffeeshop.order.entity;
 
+import io.coffeeshop.core.domain.Money;
 import io.coffeeshop.core.domain.Order;
 import io.coffeeshop.core.domain.OrderLine;
 import io.coffeeshop.core.domain.OrderStatus;
-import io.coffeeshop.core.domain.Money;
-import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-
+import io.coffeeshop.core.event.OrderEvents;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * Заказ в базе сервиса заказов.
@@ -50,6 +59,16 @@ public class OrderEntity {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
+    @Column(name = "inventory_deadline_at")
+    private Instant inventoryDeadlineAt;
+
+    @Column(name = "barista_deadline_at")
+    private Instant baristaDeadlineAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_reason", length = 32)
+    private OrderEvents.CancellationReason cancellationReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -66,14 +85,15 @@ public class OrderEntity {
 
     // ── mapping ───────────────────────────────────────────────────────────────
 
-    public static OrderEntity from(Order order) {
+    public static OrderEntity from(Order order, Instant inventoryDeadlineAt) {
         var entity = new OrderEntity();
         entity.id = order.id();
         entity.status = order.status();
         entity.placedAt = order.placedAt();
         entity.failureReason = order.failureReason();
+        entity.inventoryDeadlineAt = inventoryDeadlineAt;
 
-        Money total = order.total();
+        var total = order.total();
         entity.totalAmount = total.amount();
         entity.totalCurrency = total.currency();
 
@@ -82,7 +102,7 @@ public class OrderEntity {
             entity.lines.add(OrderLineEntity.from(line, lineNo++));
         }
 
-        Instant now = Instant.now();
+        var now = Instant.now();
         entity.createdAt = now;
         entity.updatedAt = now;
         return entity;
@@ -101,6 +121,20 @@ public class OrderEntity {
                 failureReason);
     }
 
+    public void awaitBarista(Instant deadline) {
+        this.inventoryDeadlineAt = null;
+        this.baristaDeadlineAt = deadline;
+    }
+
+    public void clearDeadlines() {
+        this.inventoryDeadlineAt = null;
+        this.baristaDeadlineAt = null;
+    }
+
+    public void setCancellationReason(OrderEvents.CancellationReason cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
     /**
      * Переносит состояние доменного агрегата в сущность.
      *
@@ -111,7 +145,7 @@ public class OrderEntity {
         this.status = order.status();
         this.failureReason = order.failureReason();
 
-        Money total = order.total();
+        var total = order.total();
         this.totalAmount = total.amount();
         this.totalCurrency = total.currency();
         this.updatedAt = Instant.now();
