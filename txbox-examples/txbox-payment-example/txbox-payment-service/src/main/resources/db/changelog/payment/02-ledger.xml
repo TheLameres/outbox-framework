@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="payment-005-create-ledger-transaction" author="payment-example">
+        <createTable tableName="ledger_transaction">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="payment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="ledger_transaction"
+                             columnNames="payment_id"
+                             constraintName="uk_ledger_transaction_payment"/>
+        <addForeignKeyConstraint baseTableName="ledger_transaction" baseColumnNames="payment_id"
+                                 referencedTableName="payment" referencedColumnNames="id"
+                                 constraintName="fk_ledger_transaction_payment"/>
+        <sql>
+            ALTER TABLE ledger_transaction
+            ADD CONSTRAINT ck_ledger_transaction_amount CHECK (amount &gt; 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="payment-006-create-ledger-entry" author="payment-example">
+        <createTable tableName="ledger_entry">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="transaction_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="direction" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="ledger_entry" baseColumnNames="transaction_id"
+                                 referencedTableName="ledger_transaction" referencedColumnNames="id"
+                                 constraintName="fk_ledger_entry_transaction"/>
+        <addForeignKeyConstraint baseTableName="ledger_entry" baseColumnNames="account_id"
+                                 referencedTableName="account" referencedColumnNames="id"
+                                 constraintName="fk_ledger_entry_account"/>
+        <sql>
+            ALTER TABLE ledger_entry
+            ADD CONSTRAINT ck_ledger_entry_amount CHECK (amount &gt; 0);
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

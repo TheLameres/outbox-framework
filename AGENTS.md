@@ -8,10 +8,11 @@
 TxBox — библиотека паттернов Transactional Outbox/Inbox для микросервисов на Spring Boot.
 Исследовательский проект: at-least-once доставка + идемпотентная обработка = effectively-once.
 
-- Java 25, Spring Boot 4.1.1, Spring Kafka 4.1.1
+- Java 25, Spring Boot 4.1.2, Spring Kafka 4.1.2
 - Jackson 3.x (`tools.jackson`), PostgreSQL 17 (`jsonb`, `FOR UPDATE SKIP LOCKED`), Liquibase
 - Сборка: Maven, многомодульный реактор
-- Корневой namespace фреймворка — `io.txbox`; примеры — `com.somecompany.examples`, `io.coffeeshop`
+- Корневой namespace фреймворка — `io.txbox`; примеры — `com.somecompany.examples`, `io.coffeeshop`,
+  `com.somecompany.payment` и `io.txbox.payment` (пример платежа)
 
 ## 2. Структура модулей
 
@@ -25,7 +26,8 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
   `ProcessingOutcomeClassifier`, `InboxConfiguration`), `*-jpa` (+ Liquibase-changelog inbox),
   `*-kafka` (только `InboxKafkaListener` + Kafka-конфигурация),
   `*-core-starter`, `*-kafka-starter`, `*-rabbitmq`, `*-rabbitmq-starter`
-- `txbox-examples/*` — демо: `txbox-full-example` (один процесс), `txbox-coffeeshop-example` (сага из трёх сервисов)
+- `txbox-examples/*` — демо: `txbox-full-example` (один процесс), `txbox-coffeeshop-example` (сага из трёх сервисов),
+  `txbox-payment-example` (внешний платёж: `txbox-payment-domain`, `txbox-payment-service`, `txbox-payment-provider-simulator`; Kafka, две базы, ledger и сверка)
 
 Сервис подключает только нужные стартеры: `txbox-producer-kafka-starter` + `txbox-consumer-kafka-starter`
 (Kafka) или `txbox-producer-rabbitmq-starter` + `txbox-consumer-rabbitmq-starter` (RabbitMQ).
@@ -47,6 +49,8 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
 - `mvn clean install` — весь реактор с тестами (`-DskipTests` — без тестов)
 - `mvn -pl txbox-consumer/txbox-consumer-kafka-starter -am test` — интеграционные тесты (Kafka)
 - `mvn -pl txbox-consumer/txbox-consumer-rabbitmq-starter -am test` — интеграционные тесты (RabbitMQ)
+- `mvn -pl txbox-examples/txbox-payment-example/txbox-payment-service -am test` — тесты примера платежа (Testcontainers)
+- `docker compose up -d --build` из `txbox-examples/txbox-payment-example` — Compose примера (8084/8085, PostgreSQL на 5436, Kafka на 29093)
 - Интеграционные тесты требуют запущенный Docker (Testcontainers: PostgreSQL + Kafka/RabbitMQ)
 - Требования окружения: JDK 25, Maven 3.9+, Docker
 
@@ -60,3 +64,5 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
 - Позиционная дедупликация inbox (по `partition/offset`) — только Kafka; RabbitMQ — по `messageId`
 - RabbitMQ: нет гарантии порядка событий per-aggregate; retry в памяти консьюмера
   (без per-message TTL retry-очередей); один активный консьюмер на очередь
+- `txbox-payment-example`: только RUB (масштаб 2), только Kafka, без reversal/chargeback;
+  демонстрационные креды и открытые REST endpoints без production security

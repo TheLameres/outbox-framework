@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="payment-001-create-account" author="payment-example">
+        <createTable tableName="account">
+            <column name="id" type="varchar(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="posted_balance" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reserved_balance" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            ALTER TABLE account
+            ADD CONSTRAINT ck_account_non_negative CHECK (posted_balance &gt;= 0 AND reserved_balance &gt;= 0),
+            ADD CONSTRAINT ck_account_reserved_le_posted CHECK (reserved_balance &lt;= posted_balance);
+        </sql>
+    </changeSet>
+
+    <changeSet id="payment-002-create-payment" author="payment-example">
+        <createTable tableName="payment">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="idempotency_key" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="request_hash" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_account_id" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recipient_reference" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rejection_reason" type="varchar(500)"/>
+            <column name="provider_payment_id" type="uuid"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="payment"
+                             columnNames="client_id, idempotency_key"
+                             constraintName="uk_payment_client_idempotency"/>
+        <addForeignKeyConstraint baseTableName="payment" baseColumnNames="source_account_id"
+                                 referencedTableName="account" referencedColumnNames="id"
+                                 constraintName="fk_payment_source_account"/>
+        <sql>
+            ALTER TABLE payment
+            ADD CONSTRAINT ck_payment_amount_positive CHECK (amount &gt; 0);
+        </sql>
+    </changeSet>
+
+    <changeSet id="payment-003-create-status-history" author="payment-example">
+        <createTable tableName="payment_status_history">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="payment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="from_status" type="varchar(20)"/>
+            <column name="to_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="varchar(500)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="payment_status_history" baseColumnNames="payment_id"
+                                 referencedTableName="payment" referencedColumnNames="id"
+                                 constraintName="fk_payment_history_payment"/>
+        <createIndex indexName="idx_payment_history_payment" tableName="payment_status_history">
+            <column name="payment_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="payment-004-seed-accounts" author="payment-example">
+        <insert tableName="account">
+            <column name="id" value="acc-client-1"/>
+            <column name="account_type" value="CUSTOMER"/>
+            <column name="currency" value="RUB"/>
+            <column name="posted_balance" valueNumeric="10000.00"/>
+            <column name="reserved_balance" valueNumeric="0.00"/>
+            <column name="created_at" valueComputed="now()"/>
+            <column name="updated_at" valueComputed="now()"/>
+        </insert>
+        <insert tableName="account">
+            <column name="id" value="PROVIDER_CLEARING"/>
+            <column name="account_type" value="CLEARING"/>
+            <column name="currency" value="RUB"/>
+            <column name="posted_balance" valueNumeric="0.00"/>
+            <column name="reserved_balance" valueNumeric="0.00"/>
+            <column name="created_at" valueComputed="now()"/>
+            <column name="updated_at" valueComputed="now()"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

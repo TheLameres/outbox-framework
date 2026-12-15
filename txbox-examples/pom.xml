@@ -16,6 +16,7 @@
     <modules>
         <module>txbox-full-example</module>
         <module>txbox-coffeeshop-example</module>
+        <module>txbox-payment-example</module>
     </modules>
 
 </project>

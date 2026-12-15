@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="payment-007-create-reconciliation-run" author="payment-example">
+        <createTable tableName="reconciliation_run">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="statement_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="payment-008-create-statement-line" author="payment-example">
+        <createTable tableName="statement_line">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="statement_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_id" type="uuid"/>
+            <column name="provider_payment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="external_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="processed_at" type="timestamptz"/>
+            <column name="classification" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="statement_line"
+                             columnNames="statement_id, provider_payment_id"
+                             constraintName="uk_statement_line_provider"/>
+        <addForeignKeyConstraint baseTableName="statement_line" baseColumnNames="run_id"
+                                 referencedTableName="reconciliation_run" referencedColumnNames="id"
+                                 constraintName="fk_statement_line_run"/>
+    </changeSet>
+
+    <changeSet id="payment-009-create-reconciliation-break" author="payment-example">
+        <createTable tableName="reconciliation_break">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="run_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="break_type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_id" type="uuid"/>
+            <column name="provider_payment_id" type="uuid"/>
+            <column name="details" type="varchar(500)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="reconciliation_break" baseColumnNames="run_id"
+                                 referencedTableName="reconciliation_run" referencedColumnNames="id"
+                                 constraintName="fk_reconciliation_break_run"/>
+        <createIndex indexName="idx_reconciliation_break_run" tableName="reconciliation_break">
+            <column name="run_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
