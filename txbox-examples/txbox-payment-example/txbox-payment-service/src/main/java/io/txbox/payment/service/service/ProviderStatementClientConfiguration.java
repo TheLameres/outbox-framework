@@ -3,18 +3,17 @@ package io.txbox.payment.service.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.support.RestClientAdapter;
-import org.springframework.web.service.invoker.HttpServiceProxyFactory;
+import org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer;
+import org.springframework.web.service.registry.ImportHttpServices;
 
 @Configuration
+@ImportHttpServices(group = "payment-provider", types = ProviderStatementClient.class)
 public class ProviderStatementClientConfiguration {
 
     @Bean
-    public ProviderStatementClient providerStatementClient(
+    public RestClientHttpServiceGroupConfigurer providerStatementClientConfigurer(
             @Value("${payment.provider.statement-url}") String statementUrl) {
-        var restClient = RestClient.builder().baseUrl(statementUrl).build();
-        var proxyFactory = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient)).build();
-        return proxyFactory.createClient(ProviderStatementClient.class);
+        return groups -> groups.filterByName("payment-provider")
+                .forEachClient((group, clientBuilder) -> clientBuilder.baseUrl(statementUrl));
     }
 }
