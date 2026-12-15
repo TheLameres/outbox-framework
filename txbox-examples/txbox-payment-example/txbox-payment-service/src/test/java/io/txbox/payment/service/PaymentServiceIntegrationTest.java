@@ -180,17 +180,13 @@ class PaymentServiceIntegrationTest {
         assertThat(account.getReservedBalance()).isEqualByComparingTo("0.00");
         assertThat(clearing.getPostedBalance()).isEqualByComparingTo("100.00");
 
-        var transactions = ledgerRepository.findAll().stream()
-                .filter(t -> t.getPaymentId().equals(payment.id()))
-                .toList();
-        assertThat(transactions).singleElement().satisfies(tx -> {
-            assertThat(tx.getEntries()).hasSize(2);
-            var debit = tx.getEntries().stream().filter(e -> e.getDirection() == EntryDirection.DEBIT)
-                    .findFirst().orElseThrow().getAmount();
-            var credit = tx.getEntries().stream().filter(e -> e.getDirection() == EntryDirection.CREDIT)
-                    .findFirst().orElseThrow().getAmount();
-            assertThat(debit).isEqualByComparingTo(credit).isEqualByComparingTo("100.00");
-        });
+        var tx = ledgerRepository.findByPaymentId(payment.id()).orElseThrow();
+        assertThat(tx.getEntries()).hasSize(2);
+        var debit = tx.getEntries().stream().filter(e -> e.getDirection() == EntryDirection.DEBIT)
+                .findFirst().orElseThrow().getAmount();
+        var credit = tx.getEntries().stream().filter(e -> e.getDirection() == EntryDirection.CREDIT)
+                .findFirst().orElseThrow().getAmount();
+        assertThat(debit).isEqualByComparingTo(credit).isEqualByComparingTo("100.00");
     }
 
     @Test

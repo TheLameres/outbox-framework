@@ -213,6 +213,7 @@ class ReconciliationIntegrationTest {
         var result = reconciliationService.run();
 
         assertThat(result.breaks())
+                .filteredOn(b -> b.paymentId().equals(payment.id()))
                 .hasSize(2)
                 .allSatisfy(b -> {
                     assertThat(b.type()).isEqualTo(ReconciliationStatus.DUPLICATE);

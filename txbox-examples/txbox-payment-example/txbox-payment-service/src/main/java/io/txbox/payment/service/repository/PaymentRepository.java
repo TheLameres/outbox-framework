@@ -5,6 +5,7 @@ import io.txbox.payment.service.domain.PaymentEntity;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,6 +23,7 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, UUID> {
      * (client_id, idempotency_key) ждёт коммита первой TX на уникальном индексе
      * и получает 0 вставленных строк.
      */
+    @Modifying
     @Query(value = """
             INSERT INTO payment (
                 id, client_id, idempotency_key, request_hash, source_account_id,
