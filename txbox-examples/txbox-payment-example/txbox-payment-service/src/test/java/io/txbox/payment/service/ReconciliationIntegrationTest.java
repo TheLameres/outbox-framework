@@ -13,6 +13,7 @@ import io.txbox.payment.service.repository.LedgerTransactionRepository;
 import io.txbox.payment.service.service.PaymentService;
 import io.txbox.payment.service.service.ReconciliationService;
 import io.txbox.payment.service.web.dto.CreatePaymentRequest;
+import io.txbox.payment.service.web.dto.ReconciliationRunResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -115,7 +116,7 @@ class ReconciliationIntegrationTest {
 
         assertThat(result.lines())
                 .singleElement()
-                .extracting(l -> l.classification())
+                .extracting(ReconciliationRunResponse.Line::classification)
                 .isEqualTo(ReconciliationStatus.MATCHED);
         assertThat(result.breaks()).isEmpty();
         assertThat(paymentService.get(payment.id()).status()).isEqualTo(PaymentStatus.COMPLETED);

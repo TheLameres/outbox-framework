@@ -5,6 +5,7 @@ import io.txbox.payment.service.domain.LedgerEntryEntity;
 import io.txbox.payment.service.domain.LedgerTransactionEntity;
 import io.txbox.payment.service.repository.AccountRepository;
 import io.txbox.payment.service.repository.LedgerTransactionRepository;
+import io.txbox.payment.service.service.impl.LedgerServiceImpl;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -15,7 +16,7 @@ import static org.mockito.Mockito.mock;
 
 class LedgerServiceTest {
 
-    private final LedgerService ledgerService = new LedgerService(
+    private final LedgerServiceImpl ledgerService = new LedgerServiceImpl(
             mock(LedgerTransactionRepository.class), mock(AccountRepository.class));
 
     @Test
