@@ -1,4 +1,4 @@
-package io.txbox.payment.service.web.dto;
+package io.txbox.payment.api;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;

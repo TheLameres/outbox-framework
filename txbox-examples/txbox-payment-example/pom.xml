@@ -21,6 +21,7 @@
     <modules>
         <module>txbox-payment-domain</module>
         <module>txbox-payment-provider-api</module>
+        <module>txbox-payment-api</module>
         <module>txbox-payment-service</module>
         <module>txbox-payment-provider-simulator</module>
     </modules>
@@ -44,6 +45,11 @@
             <dependency>
                 <groupId>thelameres</groupId>
                 <artifactId>txbox-payment-provider-api</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-payment-api</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
             <dependency>

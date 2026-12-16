@@ -4,14 +4,31 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!--
+        Родитель — spring-boot-starter-parent, а не корень репозитория: корневой POM
+        протекает глобальные spring-boot-starter/starter-test во все модули, а Maven 3
+        не позволяет отключить унаследованную зависимость на уровне модуля. Дерево модуля
+        видит txbox-payment-api, которому по задаче 1.1 change'а add-payment-api-and-accounts
+        spring-boot-артефакты в дереве запрещены.
+        shortcut: версии родителя и свойств дублируют корневой POM — синхронизировать
+        при апгрейде; убрать дубли, когда глобальные зависимости корня перестанут протекать
+        в «чистые» модули (txbox-core, txbox-payment-domain, txbox-payment-api).
+    -->
     <parent>
-        <groupId>thelameres</groupId>
-        <artifactId>txbox-payment-example</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
     </parent>
 
+    <groupId>thelameres</groupId>
     <artifactId>txbox-payment-provider-api</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
     <name>TxBox :: Example :: Payment :: Provider API</name>
+
+    <properties>
+        <java.version>25</java.version>
+    </properties>
 
     <dependencies>
         <dependency>

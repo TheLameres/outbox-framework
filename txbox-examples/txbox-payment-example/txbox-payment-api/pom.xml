@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Родитель — spring-boot-starter-parent, а не корень репозитория: корневой POM
+        протекает глобальные spring-boot-starter/starter-test во все модули, а Maven 3
+        не позволяет отключить унаследованную зависимость на уровне модуля.
+        Контрактному модулю Boot-артефакты в дереве запрещены (задача 1.1 change'а
+        add-payment-api-and-accounts), поэтому он изолирован сменой родителя.
+        shortcut: версии родителя и свойств дублируют корневой/примерный POM — синхронизировать
+        при апгрейде; убрать дубли, когда глобальные зависимости корня перестанут протекать
+        в «чистые» модули (txbox-core, txbox-payment-domain, txbox-payment-provider-api).
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>thelameres</groupId>
+    <artifactId>txbox-payment-api</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>TxBox :: Example :: Payment :: API</name>
+    <description>
+        Внешний HTTP-контракт payment-service: @HttpExchange-интерфейсы, DTO и
+        OpenAPI-аннотации. Без Spring Boot runtime, стартеров и классов приложения.
+    </description>
+
+    <properties>
+        <java.version>25</java.version>
+        <outbox-framework.version>0.0.1-SNAPSHOT</outbox-framework.version>
+        <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
+    </properties>
+
+    <!-- Версия swagger-annotations управляется тем же springdoc-openapi-bom, что и в POM примера. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-bom</artifactId>
+                <version>${springdoc-openapi.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <!-- Версия управляется импортированным springdoc-openapi-bom выше. -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-payment-domain</artifactId>
+            <version>${outbox-framework.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>thelameres</groupId>
+            <artifactId>txbox-payment-provider-api</artifactId>
+            <version>${outbox-framework.version}</version>
+        </dependency>
+    </dependencies>
+
+</project>

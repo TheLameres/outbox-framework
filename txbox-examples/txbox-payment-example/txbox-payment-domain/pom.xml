@@ -4,25 +4,90 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!--
+        Родитель — spring-boot-starter-parent, а не корень репозитория: корневой POM
+        протекает глобальные spring-boot-starter/starter-test во все модули, а Maven 3
+        не позволяет отключить унаследованную зависимость на уровне модуля. Дерево домена
+        видит txbox-payment-api, которому по задаче 1.1 change'а add-payment-api-and-accounts
+        spring-boot-артефакты в дереве запрещены.
+        shortcut: версии родителя и свойств дублируют корневой POM — синхронизировать
+        при апгрейде; убрать дубли, когда глобальные зависимости корня перестанут протекать
+        в «чистые» модули (txbox-core, txbox-payment-provider-api, txbox-payment-api).
+    -->
     <parent>
-        <groupId>thelameres</groupId>
-        <artifactId>txbox-payment-example</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
     </parent>
 
+    <groupId>thelameres</groupId>
     <artifactId>txbox-payment-domain</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
     <name>TxBox :: Example :: Payment :: Domain</name>
 
+    <properties>
+        <java.version>25</java.version>
+        <outbox-framework.version>0.0.1-SNAPSHOT</outbox-framework.version>
+    </properties>
+
     <dependencies>
+        <!--
+            txbox-core через собственного родителя наследует глобальные зависимости корневого
+            POM; exclusion'ы срезают их из дерева домена (test-scope starter-test через
+            compile-зависимость не протекает и сам по себе не попадает в дерево).
+        -->
         <dependency>
             <groupId>thelameres</groupId>
             <artifactId>txbox-core</artifactId>
+            <version>${outbox-framework.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.projectlombok</groupId>
+                    <artifactId>lombok</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Только для тестов JSON round-trip и DomainEventScanner; в рантайме домен чистый. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Раньше тест-зависимости приходили из глобального spring-boot-starter-test корневого POM. -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!--
+            DomainEventScanner в txbox-core использует spring-core/spring-context
+            (ClassPathScanningCandidateComponentProvider); раньше они попадали в тестовый
+            classpath транзитивно через глобальный spring-boot-starter корневого POM.
+        -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

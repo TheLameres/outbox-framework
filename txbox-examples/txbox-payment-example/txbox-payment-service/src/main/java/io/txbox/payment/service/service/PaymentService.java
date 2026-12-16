@@ -1,7 +1,7 @@
 package io.txbox.payment.service.service;
 
-import io.txbox.payment.service.web.dto.CreatePaymentRequest;
-import io.txbox.payment.service.web.dto.PaymentResponse;
+import io.txbox.payment.api.CreatePaymentRequest;
+import io.txbox.payment.api.PaymentResponse;
 
 import java.util.List;
 import java.util.UUID;

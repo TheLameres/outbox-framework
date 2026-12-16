@@ -42,6 +42,19 @@ public class AccountEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Новый счёт: резерв всегда нулевой, он возникает только из жизненного цикла платежа. */
+    public static AccountEntity open(String id, AccountType accountType, String currency, BigDecimal postedBalance) {
+        var entity = new AccountEntity();
+        entity.id = id;
+        entity.accountType = accountType;
+        entity.currency = currency;
+        entity.postedBalance = postedBalance;
+        entity.reservedBalance = BigDecimal.ZERO;
+        entity.createdAt = Instant.now();
+        entity.updatedAt = Instant.now();
+        return entity;
+    }
+
     public BigDecimal getAvailableBalance() {
         return postedBalance.subtract(reservedBalance);
     }

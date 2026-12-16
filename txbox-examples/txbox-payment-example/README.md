@@ -10,6 +10,7 @@
 |---|---|---|---|
 | `txbox-payment-domain` | Event records (`@DomainEvent`) и `PaymentStatus` | — | — |
 | `txbox-payment-provider-api` | HTTP-контракт провайдера (`@HttpExchange`-интерфейс и DTO) | — | — |
+| `txbox-payment-api` | HTTP-контракт payment-service (`@HttpExchange`-интерфейсы, DTO, OpenAPI-аннотации) | — | — |
 | `txbox-payment-service` | Платежи, счета, резерв, ledger, inbox ответов, сверка | `8084` | `payment` |
 | `txbox-payment-provider-simulator` | Операции провайдера, ручной `succeed`/`reject`, выписка | `8085` | `payment_provider` |
 | `kafka` (KRaft) | Топик `payment.events`, ключ записи = `paymentId` | `29093` (в сети `9092`) | — |
@@ -43,9 +44,18 @@ docker compose up -d --build
 
 ## Создание счёта и начальные данные
 
-Отдельного REST-эндпоинта для открытия счёта нет. При первом старте Liquibase создаёт
-тестовый RUB-счёт клиента и учётный счёт `PROVIDER_CLEARING`; повторный запуск существующего
-volume счета не дублирует. Чтобы получить `accountId` и текущие остатки, выполните:
+При первом старте Liquibase создаёт тестовый RUB-счёт клиента и учётный счёт
+`PROVIDER_CLEARING`; повторный запуск существующего volume счета не дублирует.
+Дополнительный счёт можно открыть через REST (`POST /api/accounts`, идемпотентность
+по строковому `accountId`; повтор — HTTP `409` без изменения существующего счёта):
+
+```bash
+curl -s -X POST "$PAY/api/accounts" \
+  -H 'Content-Type: application/json' \
+  -d '{"accountId":"acc-client-2","accountType":"CUSTOMER","currency":"RUB","postedBalance":"500.00"}'
+```
+
+Чтобы получить `accountId` и текущие остатки, выполните:
 
 ```bash
 curl -s http://localhost:8084/api/accounts
@@ -64,6 +74,9 @@ curl -s http://localhost:8084/api/accounts
 - `GET /api/payments` — список платежей;
 - `GET /api/payments/{id}` — платёж по ID;
 - `GET /api/accounts` — счета и остатки (`postedBalance`, `reservedBalance`);
+- `POST /api/accounts` — открыть счёт (`accountId`, `accountType` = `CUSTOMER`/`CLEARING`,
+  `currency` = `RUB`, `postedBalance >= 0`); резерв всегда создаётся нулевым, повтор
+  того же `accountId` — `409`;
 - `POST /api/reconciliations/run` — запустить сверку с выпиской провайдера;
 - `GET /api/reconciliations/{id}` — результат запуска сверки.
 

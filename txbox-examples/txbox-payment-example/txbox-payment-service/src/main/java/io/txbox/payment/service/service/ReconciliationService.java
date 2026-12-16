@@ -1,6 +1,7 @@
 package io.txbox.payment.service.service;
 
-import io.txbox.payment.service.web.dto.ReconciliationRunResponse;
+import io.txbox.payment.api.ReconciliationRunResponse;
+import io.txbox.payment.service.web.mapper.ReconciliationRunResponseMapper;
 
 import java.util.UUID;
 

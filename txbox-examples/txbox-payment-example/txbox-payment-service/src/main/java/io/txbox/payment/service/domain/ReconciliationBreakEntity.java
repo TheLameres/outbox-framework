@@ -1,5 +1,6 @@
 package io.txbox.payment.service.domain;
 
+import io.txbox.payment.api.ReconciliationStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

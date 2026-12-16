@@ -6,7 +6,7 @@ import com.somecompany.payment.domain.PaymentStatus;
 import io.txbox.payment.service.domain.PaymentEntity;
 import io.txbox.payment.service.domain.ReconciliationBreakEntity;
 import io.txbox.payment.service.domain.ReconciliationRunEntity;
-import io.txbox.payment.service.domain.ReconciliationStatus;
+import io.txbox.payment.api.ReconciliationStatus;
 import io.txbox.payment.service.domain.StatementLineEntity;
 import io.txbox.payment.service.repository.PaymentRepository;
 import io.txbox.payment.service.repository.ReconciliationRunRepository;

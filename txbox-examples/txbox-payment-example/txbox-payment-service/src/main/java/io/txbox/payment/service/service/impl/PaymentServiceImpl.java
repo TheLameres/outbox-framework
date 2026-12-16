@@ -8,8 +8,9 @@ import io.txbox.payment.service.repository.AccountRepository;
 import io.txbox.payment.service.repository.PaymentRepository;
 import io.txbox.payment.service.service.ConflictException;
 import io.txbox.payment.service.service.PaymentService;
-import io.txbox.payment.service.web.dto.CreatePaymentRequest;
-import io.txbox.payment.service.web.dto.PaymentResponse;
+import io.txbox.payment.api.CreatePaymentRequest;
+import io.txbox.payment.api.PaymentResponse;
+import io.txbox.payment.service.web.mapper.PaymentResponseMapper;
 import io.txbox.producer.starter.template.OutboxTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -61,7 +62,7 @@ public class PaymentServiceImpl implements PaymentService {
                     "Idempotency-Key '%s' was already used with a different request".formatted(idempotencyKey));
         }
         if (payment.getStatus() != PaymentStatus.CREATED) {
-            return PaymentResponse.from(payment);
+            return PaymentResponseMapper.toResponse(payment);
         }
         if (inserted > 0) {
             payment.getHistory().add(PaymentStatusHistoryEntity.of(null, PaymentStatus.CREATED, null));
@@ -75,7 +76,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         if (accountRepository.tryReserve(accountId, amount, now) == 0) {
             payment.reject("INSUFFICIENT_FUNDS");
-            return PaymentResponse.from(payment);
+            return PaymentResponseMapper.toResponse(payment);
         }
 
         payment.reserve();
@@ -83,14 +84,14 @@ public class PaymentServiceImpl implements PaymentService {
                 new PaymentEvents.ExecutionRequested(payment.getId(), amount, payment.getCurrency(), now),
                 PaymentEvents.AGGREGATE_TYPE,
                 payment.getId().toString());
-        return PaymentResponse.from(payment);
+        return PaymentResponseMapper.toResponse(payment);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<PaymentResponse> list() {
         return paymentRepository.findAll(Sort.by("createdAt").ascending()).stream()
-                .map(PaymentResponse::from)
+                .map(PaymentResponseMapper::toResponse)
                 .toList();
     }
 
@@ -98,7 +99,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional(readOnly = true)
     public PaymentResponse get(UUID id) {
         return paymentRepository.findById(id)
-                .map(PaymentResponse::from)
+                .map(PaymentResponseMapper::toResponse)
                 .orElseThrow(() -> new NoSuchElementException("Payment not found: " + id));
     }
 

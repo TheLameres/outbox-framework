@@ -24,6 +24,10 @@
         </dependency>
         <dependency>
             <groupId>thelameres</groupId>
+            <artifactId>txbox-payment-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>thelameres</groupId>
             <artifactId>txbox-producer-kafka-starter</artifactId>
         </dependency>
         <dependency>

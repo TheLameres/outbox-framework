@@ -264,6 +264,7 @@ browser/E2E и Kubernetes также нет; перечисленные ниже
 Сквозной пример внешнего платежа с финансовыми инвариантами на тех же стартерах TxBox
 без изменений фреймворка. Модули: `txbox-payment-domain` (event records),
 `txbox-payment-provider-api` (HTTP-контракт провайдера),
+`txbox-payment-api` (HTTP-контракт payment-service: `@HttpExchange`-интерфейсы, DTO, OpenAPI-аннотации),
 `txbox-payment-service` (`8084`: идемпотентное создание по `Idempotency-Key`, атомарный резерв,
 статусы `CREATED → RESERVED → PROCESSING → COMPLETED/REJECTED`, сбалансированные проводки и
 сверка с выпиской) и `txbox-payment-provider-simulator` (`8085`: операции по `paymentId`,

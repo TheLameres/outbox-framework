@@ -4,7 +4,8 @@ import com.somecompany.payment.contract.ProviderPaymentApi;
 import io.txbox.payment.service.service.PaymentSettlementService;
 import io.txbox.payment.service.service.ReconciliationService;
 import io.txbox.payment.service.service.ReconciliationStore;
-import io.txbox.payment.service.web.dto.ReconciliationRunResponse;
+import io.txbox.payment.api.ReconciliationRunResponse;
+import io.txbox.payment.service.web.mapper.ReconciliationRunResponseMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -48,12 +49,12 @@ public class ReconciliationServiceImpl implements ReconciliationService {
                 store.completeRecovery(staged.runId(), action.paymentId(), false, e.getMessage());
             }
         }
-        return ReconciliationRunResponse.from(store.findRun(staged.runId()));
+        return ReconciliationRunResponseMapper.toResponse(store.findRun(staged.runId()));
     }
 
     @Override
     public ReconciliationRunResponse get(UUID id) {
-        return ReconciliationRunResponse.from(store.findRun(id));
+        return ReconciliationRunResponseMapper.toResponse(store.findRun(id));
     }
 
     private void apply(ReconciliationStore.RecoveryAction action) {
