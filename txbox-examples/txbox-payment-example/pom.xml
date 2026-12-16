@@ -24,6 +24,10 @@
         <module>txbox-payment-provider-simulator</module>
     </modules>
 
+    <properties>
+        <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
+    </properties>
+
     <!--
         Стек приложений (Java 25 и версии Boot 4.1.2 наследуются от корня).
         Управляем версиями и scope здесь, чтобы txbox-payment-domain не тянул
@@ -37,53 +41,9 @@
                 <version>${outbox-framework.version}</version>
             </dependency>
             <dependency>
-                <groupId>thelameres</groupId>
-                <artifactId>txbox-producer-kafka-starter</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>thelameres</groupId>
-                <artifactId>txbox-consumer-kafka-starter</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-web</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-validation</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-data-jpa</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-liquibase</artifactId>
-            </dependency>
-            <dependency>
-                <groupId>org.postgresql</groupId>
-                <artifactId>postgresql</artifactId>
-                <scope>runtime</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-testcontainers</artifactId>
-                <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-webmvc-test</artifactId>
-                <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.testcontainers</groupId>
-                <artifactId>testcontainers-postgresql</artifactId>
-                <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.testcontainers</groupId>
-                <artifactId>testcontainers-kafka</artifactId>
-                <scope>test</scope>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc-openapi.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
