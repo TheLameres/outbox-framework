@@ -1,0 +1,21 @@
+image:
+  repository: coffeeshop/coffeeshop-ui
+  tag: 0.0.1-SNAPSHOT
+  pullPolicy: IfNotPresent
+deployment:
+  replicas: 1
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+ui:
+  orderServiceUrl: http://order-service:8080
+  inventoryServiceUrl: http://inventory-service:8080
+  baristaServiceUrl: http://barista-service:8080
+  httpConnectTimeout: 2s
+  httpReadTimeout: 5s
+service:
+  nodePort: 30083

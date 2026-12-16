@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-init
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-topic-init
+          image: {{ .Values.kafka.image | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+                --create --if-not-exists \
+                --topic {{ .Values.kafka.topic.name }} \
+                --partitions {{ .Values.kafka.topic.partitions }} \
+                --replication-factor {{ .Values.kafka.topic.replicationFactor }}
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+                --describe --topic {{ .Values.kafka.topic.name }}

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-init
+data:
+  001-create-databases.sql: |
+    CREATE DATABASE coffeeshop_order;
+    CREATE DATABASE coffeeshop_inventory;
+    CREATE DATABASE coffeeshop_barista;

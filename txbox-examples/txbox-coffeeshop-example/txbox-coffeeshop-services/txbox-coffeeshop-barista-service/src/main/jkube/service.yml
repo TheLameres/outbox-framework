@@ -1,0 +1,12 @@
+metadata:
+  name: barista-service
+  labels:
+    app.kubernetes.io/name: barista-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: barista-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

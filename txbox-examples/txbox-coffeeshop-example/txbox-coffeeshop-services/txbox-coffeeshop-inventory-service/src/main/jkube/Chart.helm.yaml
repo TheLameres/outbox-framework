@@ -1,0 +1,5 @@
+apiVersion: v2
+name: inventory-service
+description: Coffeeshop inventory service
+version: 0.0.1-SNAPSHOT
+appVersion: 0.0.1-SNAPSHOT

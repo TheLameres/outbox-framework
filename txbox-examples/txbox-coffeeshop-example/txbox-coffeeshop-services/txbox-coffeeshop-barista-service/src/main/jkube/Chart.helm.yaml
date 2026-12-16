@@ -1,0 +1,5 @@
+apiVersion: v2
+name: barista-service
+description: Coffeeshop barista service
+version: 0.0.1-SNAPSHOT
+appVersion: 0.0.1-SNAPSHOT

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: coffeeshop-ui
+description: Coffeeshop Vaadin UI
+version: 0.0.1-SNAPSHOT
+appVersion: 0.0.1-SNAPSHOT

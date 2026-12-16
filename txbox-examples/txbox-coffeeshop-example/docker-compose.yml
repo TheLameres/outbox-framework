@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Кофейня целиком: три сервиса + Kafka + по одной базе на сервис.
+# Кофейня целиком: три сервиса + Vaadin UI + Kafka + по одной базе на сервис.
 #
 # Запуск:
 #   docker compose up -d --build
@@ -127,7 +127,7 @@ services:
 
   # ── Сервисы ────────────────────────────────────────────────────────────────
   #
-  # Все три собираются из одного Dockerfile с разным MODULE_PATH.
+  # Все четыре приложения собираются из одного Dockerfile с разным MODULE_PATH.
   # Контекст сборки — корень репозитория (../.. от этого файла).
   #
   order-service:
@@ -145,6 +145,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: coffee
       TXBOX_TOPIC: coffee.events
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      COFFEESHOP_INVENTORY_TIMEOUT: ${COFFEESHOP_INVENTORY_TIMEOUT:-2m}
+      COFFEESHOP_BARISTA_TIMEOUT: ${COFFEESHOP_BARISTA_TIMEOUT:-5m}
+      COFFEESHOP_TIMEOUT_CHECK_INTERVAL: ${COFFEESHOP_TIMEOUT_CHECK_INTERVAL:-1s}
     depends_on:
       order-db:
         condition: service_healthy
@@ -192,6 +195,24 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+
+  coffeeshop-ui:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: txbox-examples/txbox-coffeeshop-example/docker/Dockerfile
+      args:
+        MODULE_PATH: txbox-examples/txbox-coffeeshop-example/txbox-coffeeshop-ui/txbox-coffeeshop-admin-ui-service
+    ports:
+      - "8083:8080"
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8080
+      INVENTORY_SERVICE_URL: http://inventory-service:8080
+      BARISTA_SERVICE_URL: http://barista-service:8080
+    depends_on:
+      - order-service
+      - inventory-service
+      - barista-service
 
 networks:
   coffee-net:

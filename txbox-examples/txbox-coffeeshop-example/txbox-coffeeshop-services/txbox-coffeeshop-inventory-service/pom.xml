@@ -14,6 +14,30 @@
     <name>TxBox :: Example :: Coffeeshop :: Inventory Service</name>
     <description>Резервирование ингредиентов по рецепту, реакция на order.*</description>
 
+    <properties>
+        <image.repository>coffeeshop/inventory-service</image.repository>
+        <jkube.helm.chart>inventory-service</jkube.helm.chart>
+        <database.url>jdbc:postgresql://postgresql:5432/coffeeshop_inventory</database.url>
+        <database.name>coffeeshop_inventory</database.name>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <image>
+                        <name>${image.repository}:${image.tag}</name>
+                        <builder>${coffeeshop.buildpacks.builder}</builder>
+                        <runImage>${coffeeshop.buildpacks.run-image}</runImage>
+                        <env><BP_JVM_VERSION>25</BP_JVM_VERSION></env>
+                    </image>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <!--
         Зависимости не перечисляем: стек (domain + оба starter'а + web + actuator +
         liquibase + postgres) объявлен в родителе txbox-coffeeshop-services.

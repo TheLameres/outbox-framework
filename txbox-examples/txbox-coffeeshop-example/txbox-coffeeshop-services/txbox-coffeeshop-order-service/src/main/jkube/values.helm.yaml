@@ -1,0 +1,24 @@
+image:
+  repository: coffeeshop/order-service
+  tag: 0.0.1-SNAPSHOT
+  pullPolicy: IfNotPresent
+deployment:
+  replicas: 1
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+database:
+  url: jdbc:postgresql://postgresql:5432/coffeeshop_order
+  name: coffeeshop_order
+kafka:
+  bootstrapServers: kafka:9092
+txbox:
+  topic: coffee.events
+saga:
+  inventoryTimeout: 2m
+  baristaTimeout: 5m
+  timeoutCheckInterval: 1s

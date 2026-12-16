@@ -1,0 +1,18 @@
+apiVersion: v2
+name: coffeeshop
+description: TxBox coffeeshop choreography demo for OrbStack
+version: 0.0.1-SNAPSHOT
+appVersion: 0.0.1-SNAPSHOT
+dependencies:
+  - name: order-service
+    version: 0.0.1-SNAPSHOT
+    repository: file://../../../txbox-coffeeshop-services/txbox-coffeeshop-order-service/target/jkube/helm/order-service/kubernetes
+  - name: inventory-service
+    version: 0.0.1-SNAPSHOT
+    repository: file://../../../txbox-coffeeshop-services/txbox-coffeeshop-inventory-service/target/jkube/helm/inventory-service/kubernetes
+  - name: barista-service
+    version: 0.0.1-SNAPSHOT
+    repository: file://../../../txbox-coffeeshop-services/txbox-coffeeshop-barista-service/target/jkube/helm/barista-service/kubernetes
+  - name: coffeeshop-ui
+    version: 0.0.1-SNAPSHOT
+    repository: file://../../../txbox-coffeeshop-ui/txbox-coffeeshop-admin-ui-service/target/jkube/helm/coffeeshop-ui/kubernetes
