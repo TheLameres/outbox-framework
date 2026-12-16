@@ -6,10 +6,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,10 +24,13 @@ import java.util.UUID;
         name = "uk_statement_line_provider",
         columnNames = {"statement_id", "provider_payment_id"}))
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class StatementLineEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false)
     private UUID id;
 
     @Column(name = "statement_id", nullable = false, updatable = false)
@@ -53,14 +57,12 @@ public class StatementLineEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    @Setter
     private ReconciliationStatus classification;
 
     public static StatementLineEntity of(UUID statementId, UUID paymentId, UUID providerPaymentId,
                                          BigDecimal amount, String currency, ProviderStatus externalStatus,
                                          Instant processedAt) {
         var entity = new StatementLineEntity();
-        entity.id = UUID.randomUUID();
         entity.statementId = statementId;
         entity.paymentId = paymentId;
         entity.providerPaymentId = providerPaymentId;
@@ -70,5 +72,10 @@ public class StatementLineEntity {
         entity.processedAt = processedAt;
         entity.classification = ReconciliationStatus.MATCHED;
         return entity;
+    }
+
+    /** Пересверка уже записанной строки выписки. */
+    public void reclassify(ReconciliationStatus classification) {
+        this.classification = classification;
     }
 }

@@ -4,18 +4,24 @@ import com.somecompany.payment.domain.PaymentStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,11 +33,15 @@ import java.util.UUID;
 @Table(name = "payment", uniqueConstraints = @UniqueConstraint(
         name = "uk_payment_client_idempotency",
         columnNames = {"client_id", "idempotency_key"}))
+@EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class PaymentEntity {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false)
     private UUID id;
 
     @Column(name = "client_id", nullable = false, updatable = false, length = 64)
@@ -65,9 +75,11 @@ public class PaymentEntity {
     @Column(name = "provider_payment_id")
     private UUID providerPaymentId;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -76,11 +88,10 @@ public class PaymentEntity {
     @OrderBy("createdAt ASC")
     private List<PaymentStatusHistoryEntity> history = new ArrayList<>();
 
-    public static PaymentEntity create(UUID id, String clientId, String idempotencyKey, String requestHash,
+    public static PaymentEntity create(String clientId, String idempotencyKey, String requestHash,
                                        String sourceAccountId, String recipientReference,
                                        BigDecimal amount, String currency) {
         var entity = new PaymentEntity();
-        entity.id = id;
         entity.clientId = clientId;
         entity.idempotencyKey = idempotencyKey;
         entity.requestHash = requestHash;
@@ -89,9 +100,6 @@ public class PaymentEntity {
         entity.amount = amount;
         entity.currency = currency;
         entity.status = PaymentStatus.CREATED;
-        entity.createdAt = Instant.now();
-        entity.updatedAt = entity.createdAt;
-        entity.history.add(PaymentStatusHistoryEntity.of(null, PaymentStatus.CREATED, null));
         return entity;
     }
 
@@ -120,6 +128,5 @@ public class PaymentEntity {
         }
         history.add(PaymentStatusHistoryEntity.of(status, target, reason));
         status = target;
-        updatedAt = Instant.now();
     }
 }

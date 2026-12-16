@@ -148,7 +148,7 @@ public class ReconciliationStore {
 
     private static void classify(ReconciliationRunEntity run, StatementLineEntity line,
                                  ReconciliationStatus status, String details) {
-        line.setClassification(status);
+        line.reclassify(status);
         if (status != ReconciliationStatus.MATCHED) {
             run.addBreak(ReconciliationBreakEntity.of(status, line.getPaymentId(), line.getProviderPaymentId(), details));
         }

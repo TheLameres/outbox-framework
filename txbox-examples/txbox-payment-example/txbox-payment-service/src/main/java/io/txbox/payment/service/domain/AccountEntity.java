@@ -3,25 +3,31 @@ package io.txbox.payment.service.domain;
 import io.txbox.payment.api.AccountType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
 @Table(name = "account")
+@EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class AccountEntity {
 
     @Id
-    @Column(length = 64)
+    @Column(name = "id", nullable = false, length = 64)
     private String id;
 
     @Enumerated(EnumType.STRING)
@@ -37,9 +43,11 @@ public class AccountEntity {
     @Column(name = "reserved_balance", nullable = false, precision = 19, scale = 2)
     private BigDecimal reservedBalance;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -51,8 +59,6 @@ public class AccountEntity {
         entity.currency = currency;
         entity.postedBalance = postedBalance;
         entity.reservedBalance = BigDecimal.ZERO;
-        entity.createdAt = Instant.now();
-        entity.updatedAt = Instant.now();
         return entity;
     }
 
@@ -65,19 +71,16 @@ public class AccountEntity {
         requireReserved(amount);
         postedBalance = postedBalance.subtract(amount);
         reservedBalance = reservedBalance.subtract(amount);
-        updatedAt = Instant.now();
     }
 
     /** Освобождение активного резерва без изменения posted-остатка. */
     public void release(BigDecimal amount) {
         requireReserved(amount);
         reservedBalance = reservedBalance.subtract(amount);
-        updatedAt = Instant.now();
     }
 
     public void credit(BigDecimal amount) {
         postedBalance = postedBalance.add(amount);
-        updatedAt = Instant.now();
     }
 
     private void requireReserved(BigDecimal amount) {

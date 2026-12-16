@@ -17,6 +17,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -47,15 +48,7 @@ public class PaymentServiceImpl implements PaymentService {
         var hash = requestHash(clientId, accountId, amount.toPlainString(), request.currency(),
                 request.recipientReference());
 
-        var now = Instant.now();
-        var inserted = paymentRepository.insertIgnore(
-                UUID.randomUUID(), clientId, idempotencyKey, hash, accountId,
-                request.recipientReference(), amount, request.currency(), now);
-
-        // Блокируем строку по бизнес-ключу: параллельный запрос дождётся коммита первой TX.
-        var payment = paymentRepository
-                .findWithLockByClientIdAndIdempotencyKey(clientId, idempotencyKey)
-                .orElseThrow(() -> new IllegalStateException("Inserted payment not found"));
+        var payment = loadOrCreate(clientId, idempotencyKey, hash, accountId, request, amount);
 
         if (!payment.getRequestHash().equals(hash)) {
             throw new ConflictException(
@@ -64,9 +57,6 @@ public class PaymentServiceImpl implements PaymentService {
         if (payment.getStatus() != PaymentStatus.CREATED) {
             return PaymentResponseMapper.toResponse(payment);
         }
-        if (inserted > 0) {
-            payment.getHistory().add(PaymentStatusHistoryEntity.of(null, PaymentStatus.CREATED, null));
-        }
 
         var account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new NoSuchElementException("Account not found: " + accountId));
@@ -74,6 +64,7 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("Account currency does not match payment currency");
         }
 
+        var now = Instant.now();
         if (accountRepository.tryReserve(accountId, amount, now) == 0) {
             payment.reject("INSUFFICIENT_FUNDS");
             return PaymentResponseMapper.toResponse(payment);
@@ -85,6 +76,29 @@ public class PaymentServiceImpl implements PaymentService {
                 PaymentEvents.AGGREGATE_TYPE,
                 payment.getId().toString());
         return PaymentResponseMapper.toResponse(payment);
+    }
+
+    private PaymentEntity loadOrCreate(String clientId, String idempotencyKey, String hash, String accountId,
+                                       CreatePaymentRequest request, BigDecimal amount) {
+        var payment = PaymentEntity.create(clientId, idempotencyKey, hash, accountId,
+                request.recipientReference(), amount, request.currency());
+        // criteria-insert обходит @GeneratedValue и аудитинг-листенеры: PK и timestamps готовит сервис, не фабрика.
+        payment.setId(UUID.randomUUID());
+        var now = Instant.now();
+        payment.setCreatedAt(now);
+        payment.setUpdatedAt(now);
+
+        if (paymentRepository.saveOnConflictDoNothing(payment) == 0) {
+            // uk_payment_client_idempotency: повтор с тем же Idempotency-Key возвращает исходный платёж.
+            return paymentRepository.findByClientIdAndIdempotencyKey(clientId, idempotencyKey)
+                    .orElseThrow(() -> new IllegalStateException("Inserted payment not found"));
+        }
+        // Строку payment вставил criteria-запрос (не persist): каскад history не сработает сам —
+        // загружаем managed-копию и добавляем начальную запись истории, как раньше (from=null, to=CREATED).
+        var created = paymentRepository.findById(payment.getId())
+                .orElseThrow(() -> new IllegalStateException("Inserted payment not found"));
+        created.getHistory().add(PaymentStatusHistoryEntity.of(null, PaymentStatus.CREATED, null));
+        return created;
     }
 
     @Override

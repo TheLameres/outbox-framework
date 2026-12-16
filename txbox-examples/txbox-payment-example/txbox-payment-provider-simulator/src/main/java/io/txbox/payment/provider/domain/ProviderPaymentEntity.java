@@ -3,28 +3,36 @@ package io.txbox.payment.provider.domain;
 import com.somecompany.payment.contract.ProviderStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Entity
-@Table(name = "provider_payment")
+@Table(name = "provider_payment", uniqueConstraints = @UniqueConstraint(
+        name = "uk_provider_payment_provider_id", columnNames = "provider_payment_id"))
+@EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class ProviderPaymentEntity {
 
     @Id
-    @Column(name = "payment_id")
+    @Column(name = "payment_id", nullable = false)
     private UUID paymentId;
 
-    @Column(name = "provider_payment_id", nullable = false, unique = true)
+    @Column(name = "provider_payment_id", nullable = false)
     private UUID providerPaymentId;
 
     @Column(nullable = false, precision = 19, scale = 2)
@@ -46,9 +54,11 @@ public class ProviderPaymentEntity {
     @Column(name = "processed_at")
     private Instant processedAt;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -63,15 +73,17 @@ public class ProviderPaymentEntity {
         entity.currency = currency;
         entity.status = ProviderStatus.ACCEPTED;
         entity.acceptedAt = now;
-        entity.createdAt = now;
-        entity.updatedAt = now;
         return entity;
     }
 
     public void complete(ProviderStatus terminalStatus, String rejectionReason, Instant now) {
+        // Повторное завершение (дубликат команды) не должно перезаписывать терминальный статус.
+        if (status != ProviderStatus.ACCEPTED) {
+            throw new IllegalStateException(
+                    "Provider payment %s is already in terminal status %s".formatted(paymentId, status));
+        }
         this.status = terminalStatus;
         this.rejectionReason = rejectionReason;
         this.processedAt = now;
-        this.updatedAt = now;
     }
 }
