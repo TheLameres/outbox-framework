@@ -22,7 +22,7 @@ REST-контракты payment-service (пути, методы, заголов�
 
 ### Requirement: HTTP-контракты задокументированы аннотациями OpenAPI 3.x
 
-Все HTTP-контракты payment-service SHALL быть аннотированы аннотациями OpenAPI 3.x (`@Tag` на интерфейсе, `@Operation`/`@ApiResponses` на методах) в модуле `txbox-payment-api`; аннотации SHALL предоставляться зависимостью `io.swagger.core.v3:swagger-annotations` — единственной OpenAPI-зависимостью API-модуля, версия которой управляется импортированным `springdoc-openapi-bom:3.2.1` в родительском POM `txbox-payment-example` (явная версия в API-модуле не указывается; springdoc остаётся в runtime-приложении). Спецификация SHALL генерироваться springdoc в `/v3/api-docs` runtime-приложения без ручного дублирования описаний в контроллерах.
+Все HTTP-контракты payment-service SHALL быть аннотированы аннотациями OpenAPI 3.x (`@Tag` на интерфейсе, `@Operation`/`@ApiResponses` на методах) в модуле `txbox-payment-api`; аннотации SHALL предоставляться зависимостью `io.swagger.core.v3:swagger-annotations` — единственной OpenAPI-зависимостью API-модуля, версия которой управляется импортированным в `dependencyManagement` самого `txbox-payment-api` `springdoc-openapi-bom:3.2.1` (явная версия в API-модуле не указывается; springdoc остаётся в runtime-приложении). Спецификация SHALL генерироваться springdoc в `/v3/api-docs` runtime-приложения без ручного дублирования описаний в контроллерах.
 
 #### Scenario: Генерация api-docs после разделения модулей
 
@@ -50,7 +50,7 @@ Payment-service SHALL создавать счёт по `POST /api/accounts` с �
 
 ### Requirement: Валидация CreateAccountRequest отклоняет некорректный ввод
 
-Запрос SHALL отклоняться с HTTP 400 при: пустом `accountId` длиннее 64 символов, отсутствующем `accountType`, значении `accountType` вне `CUSTOMER/PROVIDER_CLEARING`, `currency` отличной от `RUB`, отрицательном `postedBalance`. `reservedBalance` из запроса не принимается и всегда равен 0 для нового счёта.
+Запрос SHALL отклоняться с HTTP 400 при: пустом `accountId` длиннее 64 символов, отсутствующем `accountType`, значении `accountType` вне `CUSTOMER`/`CLEARING` (фактический enum `AccountType`; `PROVIDER_CLEARING` — id сид-учётного счёта, а не значение типа), `currency` отличной от `RUB`, отрицательном `postedBalance`. `reservedBalance` из запроса не принимается и всегда равен 0 для нового счёта.
 
 #### Scenario: Некорректный accountId
 
