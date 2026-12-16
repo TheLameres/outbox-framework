@@ -8,7 +8,8 @@
 
 | Компонент | Назначение | Порт хоста | База в PostgreSQL 17 |
 |---|---|---|---|
-| `txbox-payment-domain` | Event records (`@DomainEvent`) и внешние статусы | — | — |
+| `txbox-payment-domain` | Event records (`@DomainEvent`) и `PaymentStatus` | — | — |
+| `txbox-payment-provider-api` | HTTP-контракт провайдера (`@HttpExchange`-интерфейс и DTO) | — | — |
 | `txbox-payment-service` | Платежи, счета, резерв, ledger, inbox ответов, сверка | `8084` | `payment` |
 | `txbox-payment-provider-simulator` | Операции провайдера, ручной `succeed`/`reject`, выписка | `8085` | `payment_provider` |
 | `kafka` (KRaft) | Топик `payment.events`, ключ записи = `paymentId` | `29093` (в сети `9092`) | — |

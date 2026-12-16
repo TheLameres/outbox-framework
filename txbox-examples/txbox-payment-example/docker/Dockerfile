@@ -53,6 +53,7 @@ COPY txbox-examples/txbox-coffeeshop-example/txbox-coffeeshop-ui/pom.xml txbox-e
 COPY txbox-examples/txbox-coffeeshop-example/txbox-coffeeshop-ui/txbox-coffeeshop-admin-ui-service/pom.xml txbox-examples/txbox-coffeeshop-example/txbox-coffeeshop-ui/txbox-coffeeshop-admin-ui-service/
 COPY txbox-examples/txbox-payment-example/pom.xml txbox-examples/txbox-payment-example/
 COPY txbox-examples/txbox-payment-example/txbox-payment-domain/pom.xml txbox-examples/txbox-payment-example/txbox-payment-domain/
+COPY txbox-examples/txbox-payment-example/txbox-payment-provider-api/pom.xml txbox-examples/txbox-payment-example/txbox-payment-provider-api/
 COPY txbox-examples/txbox-payment-example/txbox-payment-service/pom.xml txbox-examples/txbox-payment-example/txbox-payment-service/
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/pom.xml txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/
 
@@ -74,6 +75,7 @@ COPY txbox-consumer/txbox-consumer-kafka/src txbox-consumer/txbox-consumer-kafka
 COPY txbox-consumer/txbox-consumer-core-starter/src txbox-consumer/txbox-consumer-core-starter/src
 COPY txbox-consumer/txbox-consumer-kafka-starter/src txbox-consumer/txbox-consumer-kafka-starter/src
 COPY txbox-examples/txbox-payment-example/txbox-payment-domain/src txbox-examples/txbox-payment-example/txbox-payment-domain/src
+COPY txbox-examples/txbox-payment-example/txbox-payment-provider-api/src txbox-examples/txbox-payment-example/txbox-payment-provider-api/src
 COPY txbox-examples/txbox-payment-example/txbox-payment-service/src txbox-examples/txbox-payment-example/txbox-payment-service/src
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/src txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/src
 

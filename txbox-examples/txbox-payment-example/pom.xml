@@ -20,6 +20,7 @@
 
     <modules>
         <module>txbox-payment-domain</module>
+        <module>txbox-payment-provider-api</module>
         <module>txbox-payment-service</module>
         <module>txbox-payment-provider-simulator</module>
     </modules>
@@ -30,14 +31,19 @@
 
     <!--
         Стек приложений (Java 25 и версии Boot 4.1.2 наследуются от корня).
-        Управляем версиями и scope здесь, чтобы txbox-payment-domain не тянул
-        web/JPA/Kafka в свой classpath.
+        Управляем версиями и scope здесь, чтобы txbox-payment-domain и
+        txbox-payment-provider-api не тянули web/JPA/Kafka в свой classpath.
     -->
     <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>thelameres</groupId>
                 <artifactId>txbox-payment-domain</artifactId>
+                <version>${outbox-framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>thelameres</groupId>
+                <artifactId>txbox-payment-provider-api</artifactId>
                 <version>${outbox-framework.version}</version>
             </dependency>
             <dependency>
