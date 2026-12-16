@@ -1,8 +1,9 @@
 package io.txbox.payment.service.service;
 
+import com.somecompany.payment.contract.ProviderStatus;
+import com.somecompany.payment.contract.ProviderStatementResponse;
 import com.somecompany.payment.domain.PaymentStatus;
 import io.txbox.payment.service.domain.PaymentEntity;
-import io.txbox.payment.service.domain.ProviderStatus;
 import io.txbox.payment.service.domain.ReconciliationBreakEntity;
 import io.txbox.payment.service.domain.ReconciliationRunEntity;
 import io.txbox.payment.service.domain.ReconciliationStatus;
@@ -48,16 +49,16 @@ public class ReconciliationStore {
     }
 
     @Transactional
-    public StagedRun stage(ProviderStatementClient.ProviderStatement statement, Duration gracePeriod) {
+    public StagedRun stage(ProviderStatementResponse statement, Duration gracePeriod) {
         var run = ReconciliationRunEntity.of(statement.statementId());
-        var incoming = statement.lines() == null ? List.<ProviderStatementClient.StatementItem>of() : statement.lines();
+        var incoming = statement.lines() == null ? List.<ProviderStatementResponse.Line>of() : statement.lines();
 
         // Идемпотентный повторный импорт той же строки выписки не создаёт дубликат.
         var existing = incoming.isEmpty()
                 ? new HashSet<UUID>()
                 : statementLineRepository.findByStatementIdAndProviderPaymentIdIn(
                         statement.statementId(),
-                        incoming.stream().map(ProviderStatementClient.StatementItem::providerPaymentId).toList())
+                        incoming.stream().map(ProviderStatementResponse.Line::providerPaymentId).toList())
                 .stream()
                 .map(StatementLineEntity::getProviderPaymentId)
                 .collect(Collectors.toCollection(HashSet::new));
@@ -69,7 +70,7 @@ public class ReconciliationStore {
                 .collect(Collectors.toMap(PaymentEntity::getProviderPaymentId, Function.identity()));
         var lineCounts = incoming.stream()
                 .filter(l -> l.paymentId() != null)
-                .collect(Collectors.groupingBy(ProviderStatementClient.StatementItem::paymentId, Collectors.counting()));
+                .collect(Collectors.groupingBy(ProviderStatementResponse.Line::paymentId, Collectors.counting()));
 
         var recoveries = new ArrayList<RecoveryAction>();
         var matchedPaymentIds = new HashSet<UUID>();
@@ -153,7 +154,7 @@ public class ReconciliationStore {
         }
     }
 
-    private static boolean moneyMismatch(PaymentEntity payment, ProviderStatementClient.StatementItem item) {
+    private static boolean moneyMismatch(PaymentEntity payment, ProviderStatementResponse.Line item) {
         return payment.getAmount().compareTo(item.amount()) != 0
                 || !payment.getCurrency().equals(item.currency());
     }

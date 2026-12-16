@@ -134,8 +134,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: payment
       TXBOX_TOPIC: payment.events
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      # Адрес выписки для сверки: контракт env должен совпадать с application.yml сервиса.
-      PROVIDER_STATEMENT_URL: http://provider-simulator:8080/api/provider/statements/current
+      # База HTTP-клиента провайдера: контракт env должен совпадать с application.yml сервиса.
+      PROVIDER_BASE_URL: http://provider-simulator:8080
     depends_on:
       postgres:
         condition: service_healthy

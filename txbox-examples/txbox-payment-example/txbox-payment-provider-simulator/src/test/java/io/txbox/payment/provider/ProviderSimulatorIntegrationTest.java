@@ -1,11 +1,11 @@
 package io.txbox.payment.provider;
 
+import com.somecompany.payment.contract.ProviderStatus;
 import com.somecompany.payment.event.PaymentEvents;
 import io.txbox.consumer.jpa.repository.InboxJpaRepository;
 import io.txbox.core.model.MessageStatus;
 import io.txbox.core.model.OutboxMessage;
 import io.txbox.kafka.converter.OutboxMessageKafkaConverter;
-import io.txbox.payment.provider.domain.ProviderPaymentStatus;
 import io.txbox.payment.provider.repository.ProviderPaymentRepository;
 import io.txbox.producer.jpa.entity.OutboxEventEntity;
 import io.txbox.producer.jpa.repository.OutboxJpaRepository;
@@ -92,7 +92,7 @@ class ProviderSimulatorIntegrationTest {
 
         var providerPayment = paymentRepository.findByPaymentId(paymentId).orElseThrow();
         assertThat(providerPayment.getProviderPaymentId()).isEqualTo(providerPaymentId);
-        assertThat(providerPayment.getStatus()).isEqualTo(ProviderPaymentStatus.ACCEPTED);
+        assertThat(providerPayment.getStatus()).isEqualTo(ProviderStatus.ACCEPTED);
         assertThat(outboxEvents(paymentId, "provider.payment-accepted"))
                 .singleElement()
                 .satisfies(e -> assertThat(e.getAggregateId()).isEqualTo(paymentId.toString()));
@@ -206,7 +206,7 @@ class ProviderSimulatorIntegrationTest {
                 assertThat(paymentRepository.findByPaymentId(paymentId))
                         .get()
                         .extracting(p -> p.getStatus())
-                        .isEqualTo(ProviderPaymentStatus.ACCEPTED));
+                        .isEqualTo(ProviderStatus.ACCEPTED));
     }
 
     private List<OutboxEventEntity> outboxEvents(UUID paymentId, String eventType) {

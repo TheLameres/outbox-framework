@@ -1,4 +1,4 @@
-package io.txbox.payment.service.domain;
+package com.somecompany.payment.contract;
 
 public enum ProviderStatus {
     ACCEPTED,

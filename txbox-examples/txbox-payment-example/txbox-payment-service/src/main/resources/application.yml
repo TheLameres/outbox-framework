@@ -46,7 +46,7 @@ txbox:
 
 payment:
   provider:
-    statement-url: ${PROVIDER_STATEMENT_URL:http://localhost:8085/api/provider/statements/current}
+    base-url: ${PROVIDER_BASE_URL:http://localhost:8085}
   reconciliation:
     grace-period: ${RECONCILIATION_GRACE_PERIOD:5m}
 

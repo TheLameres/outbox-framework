@@ -2,14 +2,15 @@ package io.txbox.payment.service;
 
 import io.txbox.core.model.OutboxMessage;
 import io.txbox.kafka.converter.OutboxMessageKafkaConverter;
+import com.somecompany.payment.contract.ProviderPaymentApi;
+import com.somecompany.payment.contract.ProviderStatus;
+import com.somecompany.payment.contract.ProviderStatementResponse;
 import com.somecompany.payment.domain.PaymentStatus;
 import com.somecompany.payment.event.ProviderPaymentEvents;
-import io.txbox.payment.service.domain.ProviderStatus;
 import io.txbox.payment.service.domain.ReconciliationStatus;
 import io.txbox.payment.service.repository.AccountRepository;
 import io.txbox.payment.service.repository.LedgerTransactionRepository;
 import io.txbox.payment.service.service.PaymentService;
-import io.txbox.payment.service.service.ProviderStatementClient;
 import io.txbox.payment.service.service.ReconciliationService;
 import io.txbox.payment.service.web.dto.CreatePaymentRequest;
 import org.junit.jupiter.api.Test;
@@ -61,7 +62,7 @@ class ReconciliationIntegrationTest {
     ObjectMapper objectMapper;
 
     @MockitoBean
-    ProviderStatementClient statementClient;
+    ProviderPaymentApi providerApi;
 
     @Test
     void missingExternal_keepsReserveWithoutAutoReject_recentPaymentIgnored() {
@@ -74,8 +75,8 @@ class ReconciliationIntegrationTest {
         var reservedBefore = accountRepository.findById("acc-client-1").orElseThrow().getReservedBalance();
 
         var statementId = UUID.randomUUID();
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(statementId, Instant.now(), List.of()));
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(statementId, Instant.now(), List.of()));
 
         var result = reconciliationService.run();
         var repeated = reconciliationService.run();
@@ -104,9 +105,9 @@ class ReconciliationIntegrationTest {
                 assertThat(paymentService.get(payment.id()).status()).isEqualTo(PaymentStatus.PROCESSING));
 
         // Ответ succeeded "потерян" в Kafka, но провайдер отражает его в выписке.
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(UUID.randomUUID(), Instant.now(), List.of(
-                        new ProviderStatementClient.StatementItem(payment.id(), providerPaymentId,
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(UUID.randomUUID(), Instant.now(), List.of(
+                        new ProviderStatementResponse.Line(payment.id(), providerPaymentId,
                                 new BigDecimal("300.00"), "RUB", ProviderStatus.SUCCEEDED, Instant.now()))));
 
         var result = reconciliationService.run();
@@ -128,9 +129,9 @@ class ReconciliationIntegrationTest {
     @Test
     void missingInternal_createsBreakWithoutLedgerEntries() {
         var unknownPaymentId = UUID.randomUUID();
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(UUID.randomUUID(), Instant.now(), List.of(
-                        new ProviderStatementClient.StatementItem(unknownPaymentId, UUID.randomUUID(),
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(UUID.randomUUID(), Instant.now(), List.of(
+                        new ProviderStatementResponse.Line(unknownPaymentId, UUID.randomUUID(),
                                 new BigDecimal("999.00"), "RUB", ProviderStatus.SUCCEEDED, Instant.now()))));
 
         var result = reconciliationService.run();
@@ -147,9 +148,9 @@ class ReconciliationIntegrationTest {
         var payment = paymentService.create("rec-amount", new CreatePaymentRequest(
                 "demo-client", "acc-client-1", new BigDecimal("40.00"), "RUB", "INV-AM"));
         var reservedBefore = accountRepository.findById("acc-client-1").orElseThrow().getReservedBalance();
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(UUID.randomUUID(), Instant.now(), List.of(
-                        new ProviderStatementClient.StatementItem(payment.id(), UUID.randomUUID(),
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(UUID.randomUUID(), Instant.now(), List.of(
+                        new ProviderStatementResponse.Line(payment.id(), UUID.randomUUID(),
                                 new BigDecimal("45.00"), "RUB", ProviderStatus.SUCCEEDED, Instant.now()))));
 
         var result = reconciliationService.run();
@@ -178,9 +179,9 @@ class ReconciliationIntegrationTest {
         var accountAfterReject = accountRepository.findById("acc-client-1").orElseThrow();
 
         // Выписка заявляет SUCCEEDED для внутреннего REJECTED: восстановление запрещено.
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(UUID.randomUUID(), Instant.now(), List.of(
-                        new ProviderStatementClient.StatementItem(payment.id(), UUID.randomUUID(),
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(UUID.randomUUID(), Instant.now(), List.of(
+                        new ProviderStatementResponse.Line(payment.id(), UUID.randomUUID(),
                                 new BigDecimal("60.00"), "RUB", ProviderStatus.SUCCEEDED, Instant.now()))));
 
         var result = reconciliationService.run();
@@ -203,11 +204,11 @@ class ReconciliationIntegrationTest {
         var payment = paymentService.create("rec-dup", new CreatePaymentRequest(
                 "demo-client", "acc-client-1", new BigDecimal("70.00"), "RUB", "INV-D"));
         var reservedBefore = accountRepository.findById("acc-client-1").orElseThrow().getReservedBalance();
-        when(statementClient.fetchCurrent()).thenReturn(
-                new ProviderStatementClient.ProviderStatement(UUID.randomUUID(), Instant.now(), List.of(
-                        new ProviderStatementClient.StatementItem(payment.id(), UUID.randomUUID(),
+        when(providerApi.currentStatement()).thenReturn(
+                new ProviderStatementResponse(UUID.randomUUID(), Instant.now(), List.of(
+                        new ProviderStatementResponse.Line(payment.id(), UUID.randomUUID(),
                                 new BigDecimal("70.00"), "RUB", ProviderStatus.ACCEPTED, Instant.now()),
-                        new ProviderStatementClient.StatementItem(payment.id(), UUID.randomUUID(),
+                        new ProviderStatementResponse.Line(payment.id(), UUID.randomUUID(),
                                 new BigDecimal("70.00"), "RUB", ProviderStatus.ACCEPTED, Instant.now()))));
 
         var result = reconciliationService.run();

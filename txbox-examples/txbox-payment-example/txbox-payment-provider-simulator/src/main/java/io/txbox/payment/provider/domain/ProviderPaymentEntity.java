@@ -1,5 +1,6 @@
 package io.txbox.payment.provider.domain;
 
+import com.somecompany.payment.contract.ProviderStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -34,7 +35,7 @@ public class ProviderPaymentEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private ProviderPaymentStatus status;
+    private ProviderStatus status;
 
     @Column(name = "rejection_reason", length = 500)
     private String rejectionReason;
@@ -60,14 +61,14 @@ public class ProviderPaymentEntity {
         entity.providerPaymentId = UUID.randomUUID();
         entity.amount = amount;
         entity.currency = currency;
-        entity.status = ProviderPaymentStatus.ACCEPTED;
+        entity.status = ProviderStatus.ACCEPTED;
         entity.acceptedAt = now;
         entity.createdAt = now;
         entity.updatedAt = now;
         return entity;
     }
 
-    public void complete(ProviderPaymentStatus terminalStatus, String rejectionReason, Instant now) {
+    public void complete(ProviderStatus terminalStatus, String rejectionReason, Instant now) {
         this.status = terminalStatus;
         this.rejectionReason = rejectionReason;
         this.processedAt = now;

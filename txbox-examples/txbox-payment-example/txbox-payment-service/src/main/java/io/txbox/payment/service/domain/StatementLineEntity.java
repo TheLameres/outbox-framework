@@ -1,5 +1,6 @@
 package io.txbox.payment.service.domain;
 
+import com.somecompany.payment.contract.ProviderStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

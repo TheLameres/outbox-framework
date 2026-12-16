@@ -1,6 +1,6 @@
 package io.txbox.payment.service.web.dto;
 
-import io.txbox.payment.service.domain.ProviderStatus;
+import com.somecompany.payment.contract.ProviderStatus;
 import io.txbox.payment.service.domain.ReconciliationRunEntity;
 import io.txbox.payment.service.domain.ReconciliationStatus;
 

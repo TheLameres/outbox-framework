@@ -1,4 +1,4 @@
-package io.txbox.payment.provider.web.dto;
+package com.somecompany.payment.contract;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

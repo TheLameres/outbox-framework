@@ -49,7 +49,7 @@ import static org.awaitility.Awaitility.await;
                 "spring.kafka.consumer.auto-offset-reset=earliest",
                 "txbox.consumer.kafka.group-id=payment-service-test-${random.uuid}",
                 "txbox.consumer.kafka.poll-timeout-ms=1000",
-                "payment.provider.statement-url=http://localhost:1/statements/current"
+                "payment.provider.base-url=http://localhost:1"
         })
 @Import(TestContainersConfiguration.class)
 class PaymentServiceIntegrationTest {
