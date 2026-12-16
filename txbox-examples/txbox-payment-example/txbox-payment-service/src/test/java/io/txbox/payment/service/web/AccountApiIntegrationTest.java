@@ -109,7 +109,9 @@ class AccountApiIntegrationTest {
         var cases = List.of(
                 new Case("", "CUSTOMER", "RUB", "10.00", "accountId"),
                 new Case("x".repeat(65), "CUSTOMER", "RUB", "10.00", "accountId"),
-                new Case("acc-bad-type", "PROVIDER_CLEARING", "RUB", "10.00", "accountType"),
+                // Невалидный enum отсекает Jackson (400 от HttpMessageNotReadableException):
+                // в detail имя enum-типа AccountType, а не имя поля
+                new Case("acc-bad-type", "PROVIDER_CLEARING", "RUB", "10.00", "AccountType"),
                 new Case("acc-usd", "CUSTOMER", "USD", "10.00", "currency"),
                 new Case("acc-neg", "CUSTOMER", "RUB", "-1.00", "postedBalance"));
 

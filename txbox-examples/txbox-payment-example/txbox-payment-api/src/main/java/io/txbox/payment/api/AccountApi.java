@@ -1,5 +1,6 @@
 package io.txbox.payment.api;
 
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -35,5 +36,5 @@ public interface AccountApi {
             @ApiResponse(responseCode = "400", description = "Невалидный запрос"),
             @ApiResponse(responseCode = "409", description = "Счёт с таким accountId уже существует")
     })
-    AccountResponse create(@RequestBody CreateAccountRequest request);
+    AccountResponse create(@Valid @RequestBody CreateAccountRequest request);
 }
