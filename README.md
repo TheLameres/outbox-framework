@@ -74,7 +74,7 @@ outbox-framework (pom)
 └── txbox-examples (pom)
     ├── txbox-full-example       — продюсер и консьюмер в одном процессе (демо механизма)
     ├── txbox-coffeeshop-example — распределённый пример: сага из трёх сервисов
-    └── txbox-payment-example    — внешний платёж: резерв, ledger, provider-simulator и сверка
+    └── txbox-payment-example    — внешний платёж: резерв, ledger, provider-simulator, сверка и Vaadin UI
 ```
 
 Сервис подключает ровно то, что нужно: `txbox-producer-kafka-starter`, `txbox-consumer-kafka-starter` или оба
@@ -267,8 +267,10 @@ browser/E2E и Kubernetes также нет; перечисленные ниже
 `txbox-payment-api` (HTTP-контракт payment-service: `@HttpExchange`-интерфейсы, DTO, OpenAPI-аннотации),
 `txbox-payment-service` (`8084`: идемпотентное создание по `Idempotency-Key`, атомарный резерв,
 статусы `CREATED → RESERVED → PROCESSING → COMPLETED/REJECTED`, сбалансированные проводки и
-сверка с выпиской) и `txbox-payment-provider-simulator` (`8085`: операции по `paymentId`,
-ручные `succeed`/`reject`, REST-выписка). Оба приложения используют топик `payment.events`
+сверка с выпиской), `txbox-payment-provider-simulator` (`8085`: операции по `paymentId`,
+ручные `succeed`/`reject`, REST-выписка) и `txbox-payment-ui` (`8086`: Vaadin-витрина
+«Платежи» и «Счета» поверх REST payment-service через `txbox-payment-api`, без своей БД и Kafka).
+Оба backend-приложения используют топик `payment.events`
 с ключом `paymentId` и работают с двумя отдельными базами в одном PostgreSQL 17.
 
 Ограничения примера: только `RUB` (масштаб 2), только Kafka, без возвратов (`reversal`),
@@ -343,7 +345,8 @@ curl -X POST http://localhost:8080/api/orders \
 ### Платежи в Docker Compose
 
 Один PostgreSQL 17 с двумя базами (`payment` и `payment_provider`), один Kafka KRaft,
-`payment-service` на `8084` и `provider-simulator` на `8085`. Порты `5436` (PostgreSQL)
+`payment-service` на `8084`, `provider-simulator` на `8085` и Vaadin UI `payment-ui` на
+`8086` (`http://localhost:8086`). Порты `5436` (PostgreSQL)
 и `29093` (Kafka с хоста) не пересекаются с compose кофейни.
 
 ```bash
@@ -353,8 +356,8 @@ curl -s http://localhost:8084/api/accounts
 ```
 
 Сборка jar выполняется многостадийным `docker/Dockerfile` из корня репозитория. Полный
-сброс демо-данных — `docker compose down -v`; команды curl и ожидаемые остатки по сценариям —
-в README примера.
+сброс демо-данных — `docker compose down -v`; UI доступен на `http://localhost:8086`,
+команды curl и ожидаемые остатки по сценариям — в README примера.
 
 ### Ручная приёмка саги
 
@@ -793,7 +796,8 @@ inbox: RECEIVED ──handler ok──▶ PROCESSED
   Retryable → DLQ после исчерпания попыток, Fatal → DLQ без повторов.
 - **Пример платежа** (`txbox-payment-*`): JSON/реестр событий, идемпотентность и конкурентный
   резерв, дедупликация у провайдера, единственная сбалансированная проводка и восстановление
-  через сверку на Testcontainers (PostgreSQL + Kafka).
+  через сверку на Testcontainers (PostgreSQL + Kafka); UI — smoke-тест контекста и unit-тест
+  адаптера ошибок (Docker не нужен).
 
 ```bash
 mvn -pl txbox-consumer/txbox-consumer-kafka-starter -am test      # Kafka, нужен Docker
@@ -801,6 +805,7 @@ mvn -pl txbox-consumer/txbox-consumer-rabbitmq-starter -am test   # RabbitMQ, н
 mvn -pl txbox-examples/txbox-payment-example/txbox-payment-domain -am test
 mvn -pl txbox-examples/txbox-payment-example/txbox-payment-service -am test             # нужен Docker
 mvn -pl txbox-examples/txbox-payment-example/txbox-payment-provider-simulator -am test  # нужен Docker
+mvn -pl txbox-examples/txbox-payment-example/txbox-payment-ui -am test                  # smoke UI, без Docker
 ```
 
 ---

@@ -27,7 +27,7 @@ TxBox — библиотека паттернов Transactional Outbox/Inbox д�
   `*-kafka` (только `InboxKafkaListener` + Kafka-конфигурация),
   `*-core-starter`, `*-kafka-starter`, `*-rabbitmq`, `*-rabbitmq-starter`
 - `txbox-examples/*` — демо: `txbox-full-example` (один процесс), `txbox-coffeeshop-example` (сага из трёх сервисов),
-  `txbox-payment-example` (внешний платёж: `txbox-payment-domain`, `txbox-payment-provider-api`, `txbox-payment-api`, `txbox-payment-service`, `txbox-payment-provider-simulator`; Kafka, две базы, ledger и сверка)
+  `txbox-payment-example` (внешний платёж: `txbox-payment-domain`, `txbox-payment-provider-api`, `txbox-payment-api`, `txbox-payment-service`, `txbox-payment-provider-simulator`, `txbox-payment-ui` (Vaadin UI, порт 8086); Kafka, две базы, ledger и сверка)
 
 Сервис подключает только нужные стартеры: `txbox-producer-kafka-starter` + `txbox-consumer-kafka-starter`
 (Kafka) или `txbox-producer-rabbitmq-starter` + `txbox-consumer-rabbitmq-starter` (RabbitMQ).

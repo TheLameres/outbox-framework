@@ -56,6 +56,8 @@ COPY txbox-examples/txbox-payment-example/txbox-payment-domain/pom.xml txbox-exa
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-api/pom.xml txbox-examples/txbox-payment-example/txbox-payment-provider-api/
 COPY txbox-examples/txbox-payment-example/txbox-payment-service/pom.xml txbox-examples/txbox-payment-example/txbox-payment-service/
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/pom.xml txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/
+COPY txbox-examples/txbox-payment-example/txbox-payment-api/pom.xml txbox-examples/txbox-payment-example/txbox-payment-api/
+COPY txbox-examples/txbox-payment-example/txbox-payment-ui/pom.xml txbox-examples/txbox-payment-example/txbox-payment-ui/
 
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -N install
@@ -78,9 +80,12 @@ COPY txbox-examples/txbox-payment-example/txbox-payment-domain/src txbox-example
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-api/src txbox-examples/txbox-payment-example/txbox-payment-provider-api/src
 COPY txbox-examples/txbox-payment-example/txbox-payment-service/src txbox-examples/txbox-payment-example/txbox-payment-service/src
 COPY txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/src txbox-examples/txbox-payment-example/txbox-payment-provider-simulator/src
+COPY txbox-examples/txbox-payment-example/txbox-payment-api/src txbox-examples/txbox-payment-example/txbox-payment-api/src
+COPY txbox-examples/txbox-payment-example/txbox-payment-ui/src txbox-examples/txbox-payment-example/txbox-payment-ui/src
 
 ARG MODULE_PATH
 RUN --mount=type=cache,target=/root/.m2 \
+    --mount=type=cache,target=/root/.vaadin \
     test -n "${MODULE_PATH}" || (echo "MODULE_PATH build-arg is required" && exit 1) && \
     mvn -B -q -pl "${MODULE_PATH}" -am -DskipTests package && \
     if [ -f "${MODULE_PATH}/target/app.jar" ]; then \

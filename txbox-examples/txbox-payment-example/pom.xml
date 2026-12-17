@@ -24,6 +24,7 @@
         <module>txbox-payment-api</module>
         <module>txbox-payment-service</module>
         <module>txbox-payment-provider-simulator</module>
+        <module>txbox-payment-ui</module>
     </modules>
 
     <properties>

@@ -13,6 +13,7 @@
 | `txbox-payment-api` | HTTP-контракт payment-service (`@HttpExchange`-интерфейсы, DTO, OpenAPI-аннотации) | — | — |
 | `txbox-payment-service` | Платежи, счета, резерв, ledger, inbox ответов, сверка | `8084` | `payment` |
 | `txbox-payment-provider-simulator` | Операции провайдера, ручной `succeed`/`reject`, выписка | `8085` | `payment_provider` |
+| `txbox-payment-ui` | Vaadin-витрина «Платежи» и «Счета» поверх REST payment-service | `8086` | — |
 | `kafka` (KRaft) | Топик `payment.events`, ключ записи = `paymentId` | `29093` (в сети `9092`) | — |
 | `postgres` | Один инстанс, две независимые базы | `5436` (`payment`/`payment`) | — |
 
@@ -41,6 +42,28 @@ docker compose logs -f payment-service
 docker compose down -v
 docker compose up -d --build
 ```
+
+## Vaadin UI (`txbox-payment-ui`)
+
+Браузерная витрина примера: разделы «Платежи» и «Счета» (`/payments`, `/accounts`) поверх REST
+payment-service, без своей БД, Kafka и авторизации. Списки загружаются при входе в раздел и по
+кнопке «Обновить» — push и polling отсутствуют.
+
+- **В Compose** сервис `payment-ui` уже включён в `docker compose up -d --build` выше:
+  UI открывается на `http://localhost:8086` (внутри сети обращается к `http://payment-service:8080`).
+- **Локально** рядом с запущенным payment-service:
+
+  ```bash
+  mvn -pl txbox-examples/txbox-payment-example/txbox-payment-ui -am install
+  PAYMENT_BASE_URL=http://localhost:8084 \
+    java -jar txbox-examples/txbox-payment-example/txbox-payment-ui/target/app.jar
+  ```
+
+  либо `mvn -pl txbox-examples/txbox-payment-example/txbox-payment-ui spring-boot:run` с тем же env.
+  Дефолт `PAYMENT_BASE_URL` — `http://localhost:8084`.
+
+Первая сборка frontend требует Node 24/npm 11+ и сети: Vaadin Maven plugin устанавливает Node
+в `~/.vaadin` автоматически, Docker-сборка кэширует этот каталог.
 
 ## Создание счёта и начальные данные
 
@@ -228,6 +251,29 @@ docker compose unpause kafka
 отложенное событие `provider.payment-succeeded` из outbox провайдера дойдёт до inbox,
 но бизнес-guard терминального платежа обработает его как no-op: повторных проводок и
 изменения остатков не будет.
+
+---
+
+## Ручная приёмка через UI (не автотесты)
+
+Сценарий выполняется в браузере на `http://localhost:8086` и повторяет базовый happy path
+и отказ без curl. Это чек-лист ручной приёмки: автоматическим PASS
+он не является. Глубокие случаи (конфликт идемпотентности, повтор provider action, сверка,
+потерянный ответ) остаются в curl-сценариях выше.
+
+1. **Создать счёт.** Раздел «Счета» → форма «Открыть счёт»: уникальный идентификатор, тип
+   `CUSTOMER`, начальный остаток → «Создать счёт». Счёт появляется в списке; повтор того же
+   идентификатора показывает сообщение о конфликте, существующий счёт не меняется.
+2. **Создать платёж.** Раздел «Платежи» → «Создать платёж»: клиент, счёт-источник из списка,
+   сумма в `RUB`, назначение → «Создать». `Idempotency-Key` генерируется автоматически при
+   каждой отправке; платёж появляется в списке (статус `RESERVED`, затем `PROCESSING`).
+3. **Дождаться финала кнопкой «Обновить».** Страница не обновляется сама. `REJECTED` с причиной
+   достижим без curl: платёж на `999999999.00` отвергается недостатком средств. Для `COMPLETED`
+   один шаг остаётся вне браузера: завершить платёж у провайдера
+   (`POST /api/provider/payments/<paymentId>/succeed`, п. 1 чек-листа выше), затем нажать
+   «Обновить» — в «Счетах» резерв списан, у `PROVIDER_CLEARING` остаток вырос.
+4. **Просмотреть детали и историю.** Выбрать строку платежа: диалог показывает счёт-источник,
+   назначение, `providerPaymentId`, отметки времени и историю смены статусов.
 
 ---
 
