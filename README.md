@@ -269,7 +269,8 @@ browser/E2E и Kubernetes также нет; перечисленные ниже
 статусы `CREATED → RESERVED → PROCESSING → COMPLETED/REJECTED`, сбалансированные проводки и
 сверка с выпиской), `txbox-payment-provider-simulator` (`8085`: операции по `paymentId`,
 ручные `succeed`/`reject`, REST-выписка) и `txbox-payment-ui` (`8086`: Vaadin-витрина
-«Платежи» и «Счета» поверх REST payment-service через `txbox-payment-api`, без своей БД и Kafka).
+«Платежи», «Счета» и «Провайдер» поверх REST payment-service и provider-simulator через
+`txbox-payment-api`, без своей БД и Kafka).
 Оба backend-приложения используют топик `payment.events`
 с ключом `paymentId` и работают с двумя отдельными базами в одном PostgreSQL 17.
 

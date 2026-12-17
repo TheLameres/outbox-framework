@@ -33,9 +33,10 @@ public class MainLayout extends AppLayout {
     private Component createNavigation() {
         var nav = new SideNav();
         nav.setMinWidth(200, Unit.PIXELS);
-        // Пункты по путям, а не по классам вьюх: раздел «Счета» создаётся параллельно.
+        // Пункты по путям, а не по классам вьюх.
         nav.addItem(new SideNavItem("Платежи", "payments"));
         nav.addItem(new SideNavItem("Счета", "accounts"));
+        nav.addItem(new SideNavItem("Провайдер", "provider"));
         var scroller = new Scroller(nav);
         scroller.addThemeVariants(ScrollerVariant.OVERFLOW_INDICATORS);
         return scroller;

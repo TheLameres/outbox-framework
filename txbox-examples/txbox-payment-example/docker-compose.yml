@@ -155,10 +155,13 @@ services:
       - "8086:8080"
     environment:
       SERVER_PORT: "8080"
-      # HTTP-клиент UI к payment-service: контракт env должен совпадать с application.properties UI.
+      # HTTP-клиенты UI: контракт env должен совпадать с application.properties UI.
       PAYMENT_BASE_URL: http://payment-service:8080
+      PROVIDER_BASE_URL: http://provider-simulator:8080
     depends_on:
       payment-service:
+        condition: service_started
+      provider-simulator:
         condition: service_started
 
 networks:
