@@ -61,9 +61,9 @@ return session.createMutationQuery(criteriaInsertValues).executeUpdate();
 - **`metamodel.entity(...)`** (не `managedType`) — fail-fast, если передана не сущность; вставка по определению target'ит entity.
 - **Все singular-атрибуты, включая `id`/`createdAt`/`updatedAt`** — по брифу; для `PaymentEntity` это 13 полей против 11 в текущем impl: добавляются nullable `rejectionReason` и `providerPaymentId`, у колонок нет DEFAULT, поэтому вставка NULL даёт идентичную строку в БД. `history` (`@OneToMany`) метамодель в `getSingularAttributes()` не возвращает — исключение ассоциаций автоматическое.
 - **Порядок**: `getSingularAttributes()` возвращает `Set` без гарантии порядка → сначала `List.copyOf(...)`, пути и значения строятся из одного и того же списка — пары колонка↔значение всегда согласованы.
-- **Значения из entity**: `attribute.getJavaMember()` → `Field` (сущности проекта — field access, аннотации на приватных полях), `setAccessible(true)` + `field.get(entity)`; оба класса в одном модуле — reflective access разрешён. Enum (`status`) попадает как значение поля сущности — хардкод `CREATED` исчезает; null-поля → `value(null)`.
+- **Значения из entity**: property access — геттер по конвенции (`get` + имя атрибута с заглавной буквы) ищется через `entityClass.getMethod(...)`, значение — `method.invoke(entity)` (у сущностей проекта Lombok-геттеры; приватные поля не читаются, `setAccessible` не нужен). Если метамодель атрибута даёт property access, `attribute.getJavaMember()` — сразу `Method`, использовать его вместо конвенции. Enum (`status`) попадает как значение геттера сущности — хардкод `CREATED` исчезает; null-поля → `value(null)`.
 - **Null-литерал**: `value(@Nullable T)` допускает null по сигнатуре; типизация на insert-values резолвится по целевому пути колонки. Fallback, если Hibernate отклонит untyped null (проверяется тестом шага 1 — сущность с null `rejectionReason`/`providerPaymentId`): для null-атрибутов — `criteriaBuilder.nullLiteral(attribute.getJavaType())` (тоже `Expression<?>`, принимается `values(...)`); семантика идентична.
-- **`setAccessible` и короткий путь**: утилита поддерживает только field access — `shortcut: только field access (сущности проекта все такие); при появлении property-access сущности обрабатывать Method через getJavaMember.`
+- **Ограничение property access**: утилита рассчитана на стандартные геттеры — `shortcut: boolean-атрибуты с is-префиксом и @AccessType-исключения не поддерживаются; при появлении таких сущностей в проекте расширить резолв геттера.`
 
 ### D3. `PaymentRepositoryCustomImpl` в шаге 1 не трогается
 
@@ -86,7 +86,7 @@ return session.createMutationQuery(criteriaInsertValues).executeUpdate();
 
 - [Hibernate может отклонить untyped null-литерал в insert-values] → тест шага 1 намеренно вставляет сущность с null-полями; зафиксирован двухступенчатый fallback в D2 (`nullLiteral(тип)` → пропуск null-атрибутов с параллельным построением путей/значений — для nullable-колонок без DEFAULT эквивалентно).
 - [Рефлексия на каждое поле] → микросекунды на 13 полей; вызовы редкие (идемпотентная вставка платежа), оптимизация не нужна. Кэширование по классу не делается (YAGNI).
-- [Только field access] → все сущности проекта field access; shortcut-комментарий в коде (D2).
+- [Только стандартные геттеры] → сущности проекта покрыты Lombok-геттерами; `is`-префикс/`@AccessType` не поддерживаются — shortcut-пометка в D2.
 - [@Incubating API `JpaCriteriaInsert*`] → уже используется текущим impl в проде примера; новая поверхность API минимальна и того же класса рисков.
 
 ## Migration Plan

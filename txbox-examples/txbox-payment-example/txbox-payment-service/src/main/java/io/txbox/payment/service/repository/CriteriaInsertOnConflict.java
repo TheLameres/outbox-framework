@@ -3,7 +3,8 @@ package io.txbox.payment.service.repository;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.metamodel.Attribute;
-import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.List;
 import org.hibernate.Session;
 import org.hibernate.query.criteria.JpaCriteriaInsertValues;
@@ -40,15 +41,19 @@ public final class CriteriaInsertOnConflict {
         return session.createMutationQuery(criteriaInsertValues).executeUpdate();
     }
 
-    // shortcut: только field access (сущности проекта все такие); при появлении property-access сущности обрабатывать Method через getJavaMember.
+    // Property access: значение берётся геттером; для field-access сущностей (@Id на поле)
+    // метамодель отдаёт Field — резолвим геттер атрибута по конвенции get + Capitalized.
     private static Object fieldValue(Object entity, Attribute<?, ?> attribute) {
+        var name = attribute.getName();
         try {
-            var field = (Field) attribute.getJavaMember();
-            field.setAccessible(true);
-            return field.get(entity);
-        } catch (IllegalAccessException e) {
+            if (attribute.getJavaMember() instanceof Method method) {
+                return method.invoke(entity);
+            }
+            var getter = entity.getClass().getMethod("get" + Character.toUpperCase(name.charAt(0)) + name.substring(1));
+            return getter.invoke(entity);
+        } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException(
-                    "Cannot read attribute %s of %s".formatted(attribute.getName(), entity.getClass()), e);
+                    "Cannot read attribute %s of %s".formatted(name, entity.getClass()), e);
         }
     }
 }
