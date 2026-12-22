@@ -78,8 +78,8 @@ class PaymentRepositoryCustomImplTest {
                 VALUES ('acc-tight', 'CUSTOMER', 'RUB', 100.00, 0.00, now(), now())
                 """);
 
-        assertThat(paymentRepository.saveOnConflictDoNothing(paymentEntity)).isNotZero();
-        assertThat(paymentRepository.saveOnConflictDoNothing(paymentEntity)).isZero();
+        assertThat(paymentRepository.saveOnConflictDoNothing(paymentEntity, "uk_payment_client_idempotency")).isNotZero();
+        assertThat(paymentRepository.saveOnConflictDoNothing(paymentEntity, "uk_payment_client_idempotency")).isZero();
 
         var rows = jdbcTemplate.queryForList(
                 "SELECT id, status, created_at FROM payment WHERE client_id = ? AND idempotency_key = ?",

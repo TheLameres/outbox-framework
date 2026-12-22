@@ -88,7 +88,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setCreatedAt(now);
         payment.setUpdatedAt(now);
 
-        if (paymentRepository.saveOnConflictDoNothing(payment) == 0) {
+        if (paymentRepository.saveOnConflictDoNothing(payment, "uk_payment_client_idempotency") == 0) {
             // uk_payment_client_idempotency: повтор с тем же Idempotency-Key возвращает исходный платёж.
             return paymentRepository.findByClientIdAndIdempotencyKey(clientId, idempotencyKey)
                     .orElseThrow(() -> new IllegalStateException("Inserted payment not found"));

@@ -63,11 +63,15 @@ public class PaymentRepositoryCustomImpl implements PaymentRepositoryCustom {
         var session = entityManager.unwrap(Session.class);
         var criteriaBuilder = session.getCriteriaBuilder();
         var criteriaInsertValues = criteriaBuilder.createCriteriaInsertValues(PaymentEntity.class);
+
         criteriaInsertValues.setInsertionTargetPaths(getTargetPath(criteriaInsertValues));
-        criteriaInsertValues.values(getValues(paymentEntity, criteriaBuilder));
-        criteriaInsertValues.onConflict(criteriaInsertValues.createConflictClause()
-                .conflictOnConstraint("uk_payment_client_idempotency")
-                .onConflictDoNothing());
+
+        criteriaInsertValues.values(getValues(paymentEntity, criteriaBuilder))
+                .onConflict(
+                        criteriaInsertValues.createConflictClause()
+                                .conflictOnConstraint("uk_payment_client_idempotency")
+                                .onConflictDoNothing()
+                );
         return session.createMutationQuery(criteriaInsertValues).executeUpdate();
     }
 }
