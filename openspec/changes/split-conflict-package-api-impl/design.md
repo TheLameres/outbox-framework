@@ -1,0 +1,79 @@
+# Design
+
+## Context
+
+Мотивация — в proposal.md (Why). Состояние кода (проверено по рабочей директории; разбиение пакетов по задачам 1.x–2.x, 3.1, 4.1–4.3 уже применено):
+
+- `repository/conflict/api/` (main): 9 DSL-типов (`OnConflict`, `OnConflictAction`, `OnConflictAssignment`, `OnConflictBuilder`, `OnConflictUpdateBuilder`, `OnConflictValue`, `OnConflictValues`, `ExcludedValue`, `LiteralValue`) + `EntityIdentifierGenerator`, `EntityLifecycleExecutor` + `package-info.java`; сюда же в рамках прежнего решения переносился fragment-интерфейс `CriteriaInsertOnConflict` — решение 5 возвращает его в фасадный корень `conflict/`.
+- `repository/conflict/impl/` (main): `DefaultOnConflictAssignment`, `DefaultOnConflictBuilder` (package-private), `DefaultOnConflictUpdateBuilder`, `DoNothingOnConflictAction`, `DoUpdateOnConflictAction`, `OnConflictBuilderFactory`, `OnConflictConfiguration` + `package-info.java`; `OnConflictConfiguration` — Spring `@Configuration` с бинами `OnConflictBuilderFactory`, `HibernateOnConflictExecutor` и промежуточным @Bean-костылём `paymentRepositoryImpl` (удаляется решением 5).
+- `repository/conflict/impl/hibernate/` (main): `HibernateOnConflictExecutor`, `CriteriaInsertOnConflictImpl` (решение 5 возвращает его в фасадный корень `conflict/`), `HibernateEntityIdentifierGenerator` (`@Component`), `HibernateEntityLifecycleExecutor` (`@Component`) + `package-info.java`.
+- `repository/` (main): `PaymentRepository extends JpaRepository, CriteriaInsertOnConflict<PaymentEntity>, JpaSpecificationExecutor` с текущим импортом `...conflict.api.CriteriaInsertOnConflict` (после решения 5 — импорт `...conflict.CriteriaInsertOnConflict`: фасад лежит в родительском пакете `conflict/`, а не в `repository`).
+- Тесты (test/`repository/`): `CriteriaInsertOnConflictTest` (гоняет через `PaymentRepository`, использует `OnConflict`/`OnConflictValues` из своего пакета; сейчас в `conflict/api/`, решение 5 возвращает в тестовый `conflict/`), `HibernateEntityIdentifierGeneratorTest`, `JpaEntityLifecycleExecutorTest` (в `impl/hibernate/`), `PaymentRepositoryCustomImplTest` (в `repository/`).
+- Ссылок на перемещаемые типы за пределами модуля не обнаружено (grep по всему `txbox-payment-example`).
+- Git: переносы выполнены `git mv` как renames; исходный незавершённый staged-rename `CriteriaInsertOnConflict → CriteriaInsertOnConflictImpl` доигран для этой пары (сверка задачи 3.3).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Целевая структура пакетов строго как в брифе: `repository/conflict/` (фасадный корень), `repository/conflict/api/`, `repository/conflict/impl/`, `repository/conflict/impl/hibernate/` + зеркальные пакеты в test-дереве.
+- Компилируемость и зелёные тесты модуля после переноса.
+- Минимальный дифф: `git mv` + правка `package`/`import` (+ добавление импортов там, где классы перестали быть в одном пакете).
+
+**Non-Goals:**
+
+- Любое изменение поведения, сигнатур, имён, аннотаций (исключения: санкционированный фикс контракта `prePersist` — решение 7/задача 3.8; новые `package-info.java`, см. раздел «Документация»); правки существующего javadoc.
+- README-раздел по подсистеме: не создаётся — подсистема будет перенесена в отдельный git-модуль, документация остаётся в javadoc.
+- Переписывание `PaymentRepositoryCustomImpl` (его ручной criteria-insert) на `CriteriaInsertOnConflict`.
+- Правки в других модулях, README, AGENTS.md (перенос внутри примера не меняет описанные в README инварианты).
+
+## Decisions
+
+1. **Перенос делаем `git mv`** (файлы не закоммичены, но перенос как rename сохраняет историю и корректно «доигрывает» незавершённый staged-rename). Альтернатива — copy+delete — хуже: рвёт историю и запутывает и без того грязный staged-rename.
+2. **Правки внутри файлов — только `package`-строка и `import`.** Межпакетные зависимости, требующие новых импортов (проверено по факту):
+   - `PaymentRepository`: + import `...repository.conflict.api.CriteriaInsertOnConflict` (промежуточно; решением 5 — import `...repository.conflict.CriteriaInsertOnConflict`, фасад в родительском пакете `conflict`, не в api);
+   - `CriteriaInsertOnConflict` (→ фасадный корень `conflict/`): + import `api.OnConflict` (был соседом, теперь в другом пакете);
+   - `CriteriaInsertOnConflictImpl` (→ `impl/hibernate`, затем решением 5 — в фасадный корень `conflict/`): импорты `api.EntityLifecycleExecutor`, `api.EntityIdentifierGenerator`, `api.OnConflict`, `impl.OnConflictBuilderFactory`, `impl.hibernate.HibernateOnConflictExecutor`; импорт `api.CriteriaInsertOnConflict` после возврата в `conflict/` не нужен (тот же пакет — фасадный корень);
+   - `HibernateOnConflictExecutor` (→ `impl/hibernate`): импорты `api.OnConflictAction`, `api.OnConflictAssignment`, `api.ExcludedValue`, `api.LiteralValue`, `impl.DoNothingOnConflictAction`, `impl.DoUpdateOnConflictAction` (записи-действия — реализации, поэтому в `impl`);
+   - `OnConflictConfiguration` (→ `impl`): импорты `api.OnConflictBuilder`, `impl/hibernate.HibernateOnConflictExecutor`;
+   - `HibernateEntityIdentifierGenerator`, `HibernateEntityLifecycleExecutor` (→ `impl/hibernate`): import `api.EntityIdentifierGenerator` / `api.EntityLifecycleExecutor`;
+   - аналогичные импорты между `api` ↔ `impl` внутри conflict-подсистемы по факту компиляции.
+3. **`DoNothingOnConflictAction`/`DoUpdateOnConflictAction` — в `impl`, а не `api`.** Они — реализации интерфейса `OnConflictAction` (api), бриф явно относит их к `impl`. `HibernateOnConflictExecutor` делает `switch` по этим записям — зависимость impl/hibernate → impl допустима (вниз по иерархии), обратных зависимостей нет.
+4. **`CriteriaInsertOnConflictTest` — рядом с тестируемым интерфейсом.** Тест прогоняет интерфейс `CriteriaInsertOnConflict` (через `PaymentRepository`) и использует `api`-типы `OnConflict`/`OnConflictValues`; место — пакет тестируемого интерфейса. По решению 5 интерфейс возвращён в фасадный корень `conflict/`, тест переезжает в тестовый `conflict/` (рядом с фасадной парой; `PaymentRepositoryCustomImplTest` остаётся в `repository`).
+5. **Fragment-lookup: пара «fragment-интерфейс + Impl» держится в одном пакете — фасадном корне `repository/conflict/`.** Naming-convention discovery Spring Data ищет реализацию `<ИмяФрагмента>Impl` в пакете самого fragment-интерфейса. Допущение «перенос в подпакеты под `io.txbox.payment.service` безвреден, скан не меняется» **опровергнуто полным прогоном** `mvn -pl txbox-examples/txbox-payment-example/txbox-payment-service -am test`: после разбиения (`CriteriaInsertOnConflict` — в `conflict/api`, `CriteriaInsertOnConflictImpl` — в `conflict/impl/hibernate`) Spring Data не находит фрагмент и строит derived query (`PartTreeJpaQuery`) вместо fragment-метода — все `@SpringBootTest` модуля падали на загрузке контекста: `PropertyReferenceException: No property 'saveOnConflictDoNothing' found for type 'PaymentEntity'`. Промежуточный вариант — `@Bean`-регистрация фрагмента в `OnConflictConfiguration` (метод `paymentRepositoryImpl` с критичным именем по конвенции `<репозиторий>Impl`) — был согласован и применён, но по решению пользователя **заменён**: пара `CriteriaInsertOnConflict` + `CriteriaInsertOnConflictImpl` — фасад всей подсистемы conflict — возвращается в фасадный корень `repository/conflict/` одним пакетом; discovery ищет реализацию в пакете fragment-интерфейса, поэтому со-расположение пары сохраняет discovery даже вне пакета репозитория (так работало до разбиения), `PaymentRepository` из родительского `repository/` продолжает наследовать фрагмент через import. @Bean-метод удаляется (в `OnConflictConfiguration` остаются исходные бины `OnConflictBuilderFactory` и `HibernateOnConflictExecutor`). **Инвариант на будущее: интерфейс fragment'а и его impl держим в одном пакете — фасадном корне `conflict/`.** Правки: `git mv` двух файлов в `repository/conflict/`; строки `package`/`import` (список — в решении 2 и задаче 3.5); `CriteriaInsertOnConflictTest` вслед за интерфейсом (решение 4); точечные правки `package-info` (раздел «Документация»). Поведение и api не меняются. Проверка: приёмочный тест `CriteriaInsertOnConflictTest` (автвайр `PaymentRepository`, вызов `saveOnConflictDoNothing` — упадёт, если фрагмент потерян) + повторный полный прогон тестов модуля (задача 3.2).
+6. **Проверка дублей после переноса:** `CriteriaInsertOnConflict.java` и `CriteriaInsertOnConflictImpl.java` — в одном пакете `conflict/`, разные имена (интерфейс + его Impl); `git status` после переноса должен показать корректные renames без пары «модифицированный файл + новый файл» для этой пары.
+7. **Фикс контракта временных меток: `prePersist` заполняет только отсутствующие значения и не затирает установленные вызывающим** (BLOCK по итогам полного mvn-прогона после @Bean-фикса; задача 3.8). Сверено по исходникам:
+   - `HibernateEntityIdentifierGenerator.generatorIdentifier` контракту **уже соответствует**: id генерируется только при `entityPersister.getIdentifier(entity, sessionImplementor) == null` — повторный вызов с подготовленной сущностью id не трогает.
+   - `HibernateEntityLifecycleExecutor.prePersist` выполняет `callbackRegistry.preCreate(entity)` **безусловно**. Через `PaymentEntity` (`@EntityListeners(AuditingEntityListener.class)`, поля `createdAt`/`updatedAt` с `@CreatedDate`/`@LastModifiedDate`) и `@EnableJpaAuditing` в `JpaAuditingConfiguration` (modifyOnCreate по умолчанию `true`) слушатель на каждом вызове перезаписывает непустые `createdAt`/`updatedAt` свежим `Instant.now()`. `CriteriaInsertOnConflictImpl.saveOnConflict` вызывает `prePersist` на каждом вызове → тест с двумя вызовами (идемпотентность) несёт в entity время 2-го вызова, в БД (criteria-insert VALUES) — 1-го; разница 2–5 мс валит `isCloseTo(within(1, MILLIS))` в `PaymentRepositoryCustomImplTest`. Это противоречит задокументированному контракту `PaymentRepositoryCustom` («id, createdAt, updatedAt заполнены вызывающим — criteria-insert обходит @GeneratedValue и аудитинг-листенеры»).
+   - Решение: точечная правка семантики заполнения в `HibernateEntityLifecycleExecutor.prePersist` — перед `callbackRegistry.preCreate(entity)` снять снепшот непустых полей entity (приватный рефлексивный хелпер, ~15 строк), после — восстановить только поля, которые были непустыми и изменились. Итог: отсутствующие значения слушатель заполняет, установленные вызывающим сохраняются, повторный вызов с подготовленной сущностью значений не меняет. Api `EntityLifecycleExecutor` не меняется; единственный production-вызов `prePersist` — в `CriteriaInsertOnConflictImpl.saveOnConflict`, скоуп фикса — только criteria-insert путь.
+   - Отклонённая альтернатива: `@EnableJpaAuditing(modifyOnCreate = false)` — одна строка, контракт выполняет, но меняет глобальную семантику аудита всего примера-сервиса (вне подсистемы conflict) и не делает саму подсистему носителем контракта, задокументированного в `PaymentRepositoryCustom`.
+   - `JpaEntityLifecycleExecutorTest` (логирует до/после, ассертов нет) фикс не ломает. `PaymentRepositoryCustomImplTest` после фикса **становится корректен без правок**: вызывающий задаёт id/createdAt/updatedAt → оба вызова сохраняют их → БД хранит время 1-го вызова == значению entity → `isCloseTo` в пределах 1 мс; второй вызов возвращает 0.
+
+## Risks / Trade-offs
+
+- [Потеря Spring Data fragment-lookup для `CriteriaInsertOnConflictImpl` при переносе в подпакет] — **материализовался и закрыт**: полный mvn-прогон упал с `PropertyReferenceException` (все `@SpringBootTest` падали на загрузке контекста). Промежуточный @Bean-фикс в `OnConflictConfiguration` отработал (приёмочный тест `CriteriaInsertOnConflictTest` поймал потерю фрагмента), но заменён решением 5: пара возвращена в фасадный корень `conflict/`, @Bean-метод удалён (задачи 3.5–3.6); риск закрыт структурно — инвариант «пара в одном пакете (фасадный корень conflict/)» фиксируется в плане.
+- [Точечный фикс семантики `prePersist` (решение 7) нарушает правило «только package/import»] → санкционированное исключение: единственный production-вызов `prePersist` — `CriteriaInsertOnConflictImpl.saveOnConflict`, скоуп правки — только criteria-insert путь; дифф-контроль задачи 3.4 знает исключение (задача 3.8).
+- [Грязный git-индекс (staged-rename) может «съесть» переносы при неаккуратном `git add`] → переносить `git mv` по одному файлу, в конце сверить `git status --short` по модулю: renames соответствуют брифу, дублей `CriteriaInsertOnConflict*` нет.
+- [Незаметное изменение поведения под видом «починки импортов»] → правило: внутри классов правится только `package`/`import`; дифф проверяется задачей «вне перемещённых файлов правок нет».
+- [Видимость package-private `DefaultOnConflictBuilder` после разбиения] → он используется только `OnConflictBuilderFactory`/`OnConflictConfiguration`, все они остаются в `impl` вместе; проверяется компиляцией.
+
+## Документация
+
+Четыре новых файла `package-info.java` с русскоязычным javadoc (язык — по традиции модуля, рус. javadoc уже есть, образец — `PaymentRepositoryCustom`) созданы (задачи 4.1–4.3); после решения 5 — точечная правка двух из них и создание фасадного `conflict/package-info.java` (задача 4.5). Объём: абзац-два на пакет, теги где уместно; без tutorial-размаха. Все сигнатуры в javadoc — только сверенные с исходниками:
+
+- `conflict/package-info.java` (создаётся задачей 4.5) — **фасадный обзор подсистемы**: фасадная пара `CriteriaInsertOnConflict` (fragment-интерфейс, подключается к `PaymentRepository`) + `CriteriaInsertOnConflictImpl` (impl рядом — naming-convention discovery ищет реализацию в пакете fragment-интерфейса); контракт `saveOnConflict` с лямбдой через `OnConflictBuilder`, готовый `saveOnConflictDoNothing(entity, constraintName)`, возврат 1 — вставлено, 0 — конфликт; состав подпакетов: `api` (DSL-контракт), `impl` (реализации и сборка), `impl/hibernate` (Hibernate-исполнение).
+- `conflict/api/package-info.java` — обзор подсистемы: идемпотентные вставки через criteria `INSERT ... ON CONFLICT` (PostgreSQL), в обход `@GeneratedValue` и аудитинг-листенеров (id/`createdAt`/`updatedAt` заполняются до вставки). После решения 5 fragment-контракт `CriteriaInsertOnConflict` уходит в фасадный корень `conflict/` (родительский пакет) — в javadoc api описывается одним предложением через `{@code}` без `@link` (интерфейс в другом пакете): «подключаемый контракт fragment'а живёт в фасадном корне `conflict/`». Роли `EntityIdentifierGenerator` (заполнение id до вставки) и `EntityLifecycleExecutor` (prePersist-подготовка: только отсутствующие значения, установленные вызывающим не затираются — решение 7); api-типы DSL: `OnConflict`, `OnConflictBuilder`, `OnConflictUpdateBuilder`, `OnConflictValue`/`OnConflictValues` (`excluded()`/`value()`), `ExcludedValue`, `LiteralValue`.
+- `conflict/impl/package-info.java` — кратко: реализации DSL (`Default*`, `Do*OnConflictAction` — данные для Hibernate-исполнителя), точка сборки `OnConflictBuilderFactory` + `OnConflictConfiguration`; пакет внутренний, наружу торчит только api.
+- `conflict/impl/hibernate/package-info.java` — кратко: Hibernate-специфика (`Session`, `JpaCriteriaInsert*`, разворачивание `JpaConflictClause`); `HibernateOnConflictExecutor` разворачивает действие ON CONFLICT; `Hibernate*`-реализации генератора id и lifecycle. Упоминание `CriteriaInsertOnConflictImpl` убирается — класс теперь в фасадном корне `conflict/` (решение 5).
+
+`repository/package-info.java` НЕ создаётся (решение пользователя): пакет репозиториев не нуждается в описании, перенесённая пара документируется своим javadoc, новым фасадным описанием `conflict/package-info.java` и правками двух пакетных описаний выше.
+
+Код в `package-info.java` не содержится — сборка и поведение не меняются.
+
+## Migration Plan
+
+Одношаговый рефакторинг в рабочей директории: перенос → правка package/import → компиляция → тесты. Отката не требуется (код не закоммичен; откат = `git checkout`/`git restore` по модулю до переноса).
+
+## Open Questions
+
+Нет.
